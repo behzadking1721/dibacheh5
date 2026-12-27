@@ -21,6 +21,8 @@ import { ReminderToast } from './components/ReminderToast';
 import { playReminderChime, triggerBrowserNotification } from './utils/notificationSound';
 import { allTags, categoryOptions, localDateKey, mergeCatalog, normalizeFa, readMinutes, safeParse, searchBooks, searchSuggestions, type SearchSuggestion } from './utils/bookLogic';
 import { parseBackup, type DibachehBackup } from './utils/libraryLogic';
+import { useAccountSync } from './auth/useAccountSync';
+import { applyBookStates, bookStatesFromBooks, type DibachehSyncSnapshot } from './auth/syncLogic';
 import { RotateCcw, BookOpen, HardDriveDownload, Sparkles, Info, Lightbulb, MessageCircle } from 'lucide-react';
 
 const Storage = {
@@ -227,6 +229,31 @@ export default function App() {
   // Runs on mount/hashchange only, so book updates never reopen the modal.
   const booksRef = useRef(books);
   booksRef.current = books;
+  const getSyncSnapshot = useCallback((): DibachehSyncSnapshot => ({
+    app: 'dibacheh', version: 1, updatedAt: new Date().toISOString(),
+    profile: safeParse(Storage.getItem('user_profile'), null),
+    stats: userStats, bookStates: bookStatesFromBooks(books), notes, highlights, recentSearches,
+    reminder: reminderSettings, darkMode: isDarkMode,
+    readerTheme: (Storage.getItem('reader_theme') as DibachehSyncSnapshot['readerTheme']) || 'light',
+    readerFontSize: (Storage.getItem('reader_font_size') as DibachehSyncSnapshot['readerFontSize']) || 'base',
+  }), [books, userStats, notes, highlights, recentSearches, reminderSettings, isDarkMode]);
+  const applySyncSnapshot = useCallback((snapshot: DibachehSyncSnapshot) => {
+    const mergedBooks = applyBookStates(mergeCatalog(initialBooks, booksRef.current), snapshot.bookStates);
+    setBooks(mergedBooks); Storage.setItem('books', JSON.stringify(mergedBooks));
+    setUserStats({ ...initialUserStats, ...snapshot.stats });
+    setNotes(snapshot.notes); Storage.setItem('notes', JSON.stringify(snapshot.notes));
+    setHighlights(snapshot.highlights); Storage.setItem('highlights', JSON.stringify(snapshot.highlights));
+    setRecentSearches(snapshot.recentSearches); Storage.setItem('recentSearches', JSON.stringify(snapshot.recentSearches));
+    if (snapshot.profile) Storage.setItem('user_profile', JSON.stringify(snapshot.profile));
+    if (snapshot.reminder) { setReminderSettings(snapshot.reminder); Storage.setItem('reading_reminder_settings', JSON.stringify(snapshot.reminder)); }
+    setIsDarkMode(snapshot.darkMode); Storage.setItem('darkMode', JSON.stringify(snapshot.darkMode));
+    Storage.setItem('reader_theme', snapshot.readerTheme); Storage.setItem('reader_font_size', snapshot.readerFontSize);
+    setProfileVersion((v) => v + 1);
+  }, []);
+  const accountSync = useAccountSync({
+    getSnapshot: getSyncSnapshot, applySnapshot: applySyncSnapshot,
+    dataVersion: JSON.stringify([bookStatesFromBooks(books), userStats, notes, highlights, recentSearches, reminderSettings, isDarkMode, profileVersion]),
+  });
   useEffect(() => {
     const checkHash = () => {
       const match = window.location.hash.match(/^#book-(\d+)$/);
@@ -845,6 +872,7 @@ export default function App() {
             onImportBackup={handleImportBackup}
             onResetData={resetLocalData}
             onOpenInfo={openInfo}
+            accountSync={accountSync}
           />
         ) : currentTab === 'about' ? (
           <AboutContactView
