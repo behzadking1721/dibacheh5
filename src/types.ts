@@ -68,6 +68,11 @@ export interface Book {
   isBookOfDay?: boolean;
   downloadsCount?: number;
   reviews?: BookReview[];
+  ratingCount?: number;
+  slug?: string;
+  status?: 'draft' | 'published';
+  coverPath?: string;
+  sortOrder?: number;
 }
 
 export interface UserStats {
@@ -115,6 +120,6 @@ export interface AchievementBadge {
   unlockedAt?: string;
 }
 
-export type TabType = 'home' | 'wantToRead' | 'favorites' | 'read' | 'notes' | 'offline' | 'profile' | 'about';
+export type TabType = 'home' | 'wantToRead' | 'favorites' | 'read' | 'notes' | 'offline' | 'profile' | 'about' | 'admin';
 export type SortOption = 'relevance' | 'title' | 'newest' | 'oldest' | 'shortest';
 export type ReaderTheme = 'light' | 'yellow' | 'sepia' | 'dark' | 'amoled';

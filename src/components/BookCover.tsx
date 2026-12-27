@@ -74,7 +74,23 @@ const Motif = ({ id, color }: { id: number; color: string }) => {
 };
 
 export const BookCover = ({ book, className = '' }: { book: Book; className?: string }) => {
-  const [from, to, accent] = palettes[book.id] || palettes[1];
+  if (book.cover && /^https:\/\//.test(book.cover)) {
+    return (
+      <div className={`relative overflow-hidden bg-neutral-200 dark:bg-neutral-800 ${className}`}>
+        <img
+          src={book.cover}
+          alt={`جلد ${book.title}`}
+          loading="lazy"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      </div>
+    );
+  }
+  const [from, to, accent] = palettes[book.id] || [
+    book.accentColor || '#123a7a',
+    book.accentColor || '#2563eb',
+    '#bfdbfe',
+  ];
   return (
     <div
       role="img"

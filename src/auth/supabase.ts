@@ -94,7 +94,9 @@ const toSession = (data: AuthResponse): AuthSession => {
   };
 };
 
-const request = async <T>(config: SupabaseConfig, path: string, init: RequestInit, accessToken?: string): Promise<T> => {
+export interface SupabaseRequestError extends Error { status?: number; code?: string }
+
+export const supabaseRequest = async <T>(config: SupabaseConfig, path: string, init: RequestInit, accessToken?: string): Promise<T> => {
   const response = await fetch(`${config.url}${path}`, {
     ...init,
     headers: {
@@ -105,15 +107,19 @@ const request = async <T>(config: SupabaseConfig, path: string, init: RequestIni
     },
   });
   const text = await response.text();
-  const data = text ? JSON.parse(text) as T & AuthResponse : {} as T & AuthResponse;
+  let data = {} as T & AuthResponse & { code?: string; details?: string; hint?: string };
+  try { data = text ? JSON.parse(text) as typeof data : data; } catch { /* non-JSON error body */ }
   if (!response.ok) {
-    throw new Error(data.msg || data.message || data.error_description || `خطای سرور (${response.status})`);
+    const error = new Error(data.msg || data.message || data.error_description || data.details || data.hint || `خطای سرور (${response.status})`) as SupabaseRequestError;
+    error.status = response.status;
+    error.code = data.code;
+    throw error;
   }
   return data;
 };
 
 export const signUp = async (config: SupabaseConfig, email: string, password: string): Promise<AuthSession | 'confirm-email'> => {
-  const data = await request<AuthResponse>(config, '/auth/v1/signup', {
+  const data = await supabaseRequest<AuthResponse>(config, '/auth/v1/signup', {
     method: 'POST',
     body: JSON.stringify({ email, password, email_redirect_to: window.location.origin }),
   });
@@ -121,30 +127,30 @@ export const signUp = async (config: SupabaseConfig, email: string, password: st
 };
 
 export const signInWithPassword = async (config: SupabaseConfig, email: string, password: string): Promise<AuthSession> =>
-  toSession(await request<AuthResponse>(config, '/auth/v1/token?grant_type=password', {
+  toSession(await supabaseRequest<AuthResponse>(config, '/auth/v1/token?grant_type=password', {
     method: 'POST', body: JSON.stringify({ email, password }),
   }));
 
 export const sendMagicLink = async (config: SupabaseConfig, email: string): Promise<void> => {
-  await request(config, '/auth/v1/otp', {
+  await supabaseRequest(config, '/auth/v1/otp', {
     method: 'POST',
     body: JSON.stringify({ email, create_user: true, email_redirect_to: window.location.origin }),
   });
 };
 
 export const refreshSession = async (config: SupabaseConfig, session: AuthSession): Promise<AuthSession> =>
-  toSession(await request<AuthResponse>(config, '/auth/v1/token?grant_type=refresh_token', {
+  toSession(await supabaseRequest<AuthResponse>(config, '/auth/v1/token?grant_type=refresh_token', {
     method: 'POST', body: JSON.stringify({ refresh_token: session.refreshToken }),
   }));
 
 export const signOut = async (config: SupabaseConfig, session: AuthSession): Promise<void> => {
   try {
-    await request(config, '/auth/v1/logout', { method: 'POST', body: '{}' }, session.accessToken);
+    await supabaseRequest(config, '/auth/v1/logout', { method: 'POST', body: '{}' }, session.accessToken);
   } catch { /* local sign-out still proceeds */ }
 };
 
 export const fetchRemoteSnapshot = async (config: SupabaseConfig, session: AuthSession): Promise<DibachehSyncSnapshot | null> => {
-  const rows = await request<Array<{ payload: unknown }>>(
+  const rows = await supabaseRequest<Array<{ payload: unknown }>>(
     config,
     `/rest/v1/user_state?user_id=eq.${encodeURIComponent(session.user.id)}&select=payload`,
     { method: 'GET' },
@@ -155,7 +161,7 @@ export const fetchRemoteSnapshot = async (config: SupabaseConfig, session: AuthS
 };
 
 export const pushRemoteSnapshot = async (config: SupabaseConfig, session: AuthSession, snapshot: DibachehSyncSnapshot): Promise<void> => {
-  await request(config, '/rest/v1/user_state?on_conflict=user_id', {
+  await supabaseRequest(config, '/rest/v1/user_state?on_conflict=user_id', {
     method: 'POST',
     headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
     body: JSON.stringify({
@@ -169,7 +175,7 @@ export const pushRemoteSnapshot = async (config: SupabaseConfig, session: AuthSe
 
 /** Deletes synced data rows. Full auth-user deletion needs a server-side function (next slice). */
 export const deleteRemoteData = async (config: SupabaseConfig, session: AuthSession): Promise<void> => {
-  await request(config, '/rest/v1/rpc/delete_my_dibacheh_data', {
+  await supabaseRequest(config, '/rest/v1/rpc/delete_my_dibacheh_data', {
     method: 'POST', body: '{}',
   }, session.accessToken);
 };
