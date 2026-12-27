@@ -7,7 +7,6 @@ import { FilterBar } from './components/FilterBar';
 import { BookCard } from './components/BookCard';
 import { BookDetailsModal } from './components/BookDetailsModal';
 import { ReaderModal } from './components/ReaderModal';
-import { SuggestionsModal } from './components/SuggestionsModal';
 import { BookOfDayBanner } from './components/BookOfDayBanner';
 import { BookCuratedSections } from './components/BookCuratedSections';
 import { SmartRecommendationsSection } from './components/SmartRecommendationsSection';
@@ -98,15 +97,8 @@ export default function App() {
   });
 
   const [ads, setAds] = useState<AdItem[]>(() => {
-    const saved = Storage.getItem('app_ads');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {
-        // ignore
-      }
-    }
-    return initialAds;
+    // Sample/sponsor ads are intentionally disabled in the public release.
+    return initialAds.map((ad) => ({ ...ad, active: false }));
   });
 
   const [userStats, setUserStats] = useState<UserStats>(() => {
@@ -169,7 +161,6 @@ export default function App() {
   const [readerVisible, setReaderVisible] = useState(false);
   const [readerBook, setReaderBook] = useState<Book | null>(null);
 
-  const [suggestionsVisible, setSuggestionsVisible] = useState(false);
   const [challengesVisible, setChallengesVisible] = useState(false);
   const [isPhoneFrame, setIsPhoneFrame] = useState(false);
 
@@ -231,7 +222,7 @@ export default function App() {
         ? `شما در حال مطالعه کتاب «${target.title}» هستید (${progressPercent}٪ خوانده شده). بیایید چند دقیقه ادامه دهید!`
         : `کتاب «${target.title}» اثر ${target.author} آماده مطالعه است. برای حفظ زنجیره مطالعه امروز، شروع کنید!`;
 
-    triggerBrowserNotification(`📚 وقت مطالعه روزانه «خلاصه کده»`, {
+    triggerBrowserNotification(`📚 وقت مطالعه روزانه «دیباچه»`, {
       body: bodyText,
       tag: 'daily-reading-reminder',
       onClick: () => {
@@ -679,7 +670,7 @@ export default function App() {
 
   // Reset demo books
   const handleResetData = () => {
-    if (window.confirm('آیا مایل به بازنشانی اطلاعات به حالت اولیه نمونه هستید؟')) {
+    if (window.confirm('آیا مایل به بازنشانی اطلاعات ذخیره‌شده در این مرورگر هستید؟')) {
       const reset = initialBooks.map((b) => ({
         ...b,
         isPurchased: true,
@@ -767,7 +758,6 @@ export default function App() {
           onToggleDarkMode={toggleDarkMode}
           isPhoneFrame={isPhoneFrame}
           onTogglePhoneFrame={() => setIsPhoneFrame(!isPhoneFrame)}
-          onOpenSuggestions={() => setSuggestionsVisible(true)}
           onOpenDailyReminder={() => setShowReminderModal(true)}
           reminderEnabled={reminderSettings.enabled}
         />
@@ -1018,18 +1008,12 @@ export default function App() {
                 <button
                   onClick={handleResetData}
                   className="flex items-center gap-1 hover:text-neutral-700 dark:hover:text-neutral-300 transition-colors"
-                  title="بارگذاری مجدد داده‌های نمونه اولیه"
+                  title="بازنشانی اطلاعات ذخیره‌شده در این مرورگر"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>بازنشانی اطلاعات نمونه</span>
+                  <span>بازنشانی اطلاعات من</span>
                 </button>
 
-                <button
-                  onClick={() => setSuggestionsVisible(true)}
-                  className="flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline font-semibold"
-                >
-                  <span>مشاهده معماری و پیشنهادات توسعه</span>
-                </button>
               </div>
             </main>
           </>
@@ -1088,12 +1072,6 @@ export default function App() {
           isDarkMode={isDarkMode}
         />
 
-        {/* Architectural Suggestions Modal */}
-        <SuggestionsModal
-          isOpen={suggestionsVisible}
-          onClose={() => setSuggestionsVisible(false)}
-          isDarkMode={isDarkMode}
-        />
 
         {/* Daily Reading Reminder Modal */}
         <DailyReminderModal
