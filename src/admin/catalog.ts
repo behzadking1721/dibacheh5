@@ -41,6 +41,49 @@ const isMissingTable = (error: unknown): boolean => {
 
 export const catalogConfig = (): SupabaseConfig | null => supabaseConfig();
 
+export const supabaseProjectRef = (config: SupabaseConfig | null): string => {
+  if (!config) return '';
+  try { return new URL(config.url).hostname.split('.')[0] || ''; } catch { return ''; }
+};
+
+export interface CatalogDiagnostics {
+  initialized: boolean;
+  publishedBooks: number;
+  chapters: number;
+}
+
+/** Public, read-only activation state shown in the admin diagnostics card. */
+export const fetchCatalogDiagnostics = async (
+  config: SupabaseConfig,
+  session?: AuthSession | null,
+): Promise<CatalogDiagnostics> => {
+  const [meta, books, chapters] = await Promise.all([
+    supabaseRequest<Array<{ initialized: boolean }>>(
+      config,
+      '/rest/v1/dibacheh_catalog_meta?id=eq.1&select=initialized',
+      { method: 'GET' },
+      session?.accessToken,
+    ),
+    supabaseRequest<Array<{ id: number }>>(
+      config,
+      '/rest/v1/books?select=id&status=eq.published',
+      { method: 'GET' },
+      session?.accessToken,
+    ),
+    supabaseRequest<Array<{ id: number }>>(
+      config,
+      '/rest/v1/book_chapters?select=id',
+      { method: 'GET' },
+      session?.accessToken,
+    ),
+  ]);
+  return {
+    initialized: !!meta[0]?.initialized,
+    publishedBooks: books.length,
+    chapters: chapters.length,
+  };
+};
+
 /**
  * Public catalog read. Before the admin migration/import is activated this
  * returns initialized=false and the app keeps using the GitHub catalog.
