@@ -283,7 +283,7 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({
                 key={i}
                 className="transform -rotate-12 whitespace-nowrap text-xs font-mono font-bold tracking-widest text-center"
               >
-                کپی‌رایت اختصاصی خلاصه کده • UID-{book.id}9824 • محافظت‌شده در برابر سرقت محتوا
+                دیباچه • خلاصه کتاب {book.title}
               </div>
             ))}
           </div>
@@ -577,10 +577,10 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({
             <button
               onClick={() => setShowInfoBanner(!showInfoBanner)}
               className="text-blue-500 hover:opacity-80 p-0.5 flex items-center gap-1"
-              title="اطلاعات فنی و امنیتی DRM"
+              title="درباره مطالعه در دیباچه"
             >
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-              <span className="text-[10px] hidden sm:inline">امنیت محتوا</span>
+              <span className="text-[10px] hidden sm:inline">درباره مطالعه</span>
             </button>
           </div>
         )}
@@ -590,9 +590,9 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({
           <div className="mx-4 mt-3 p-3 rounded-2xl bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-200 flex items-start gap-2 animate-in fade-in relative z-20">
             <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-600 mt-0.5" />
             <div className="flex-1 leading-relaxed">
-              <p className="font-bold mb-0.5">بهینه‌سازی فنی و معماری امنیت محتوا (DRM & Security):</p>
+              <p className="font-bold mb-0.5">مطالعه در دیباچه:</p>
               <p>
-                در اپلیکیشن نهایی، متون خلاصه با کلید متغیر رمزنگاری (AES-GCM) محافظت شده و تنها در رم (RAM) دستگاه کاربر دکریپت می‌شوند. قابلیت واترپارک نامرئی و ثبت لاگ مطالعه به جلوگیری از سرقت محتوا و بازنشر غیرمجاز کمک می‌نماید.
+                علاقه‌مندی‌ها، یادداشت‌ها و پیشرفت مطالعه در همین مرورگر ذخیره می‌شوند و بین دستگاه‌ها همگام نیستند.
               </p>
             </div>
             <button
