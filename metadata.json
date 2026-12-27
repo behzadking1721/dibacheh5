@@ -1,6 +1,6 @@
 {
-  "name": "خلاصه کده",
-  "description": "سامانه هوشمند مطالعه و مرور خلاصه برترین کتاب‌های جهان به زبان فارسی همراه با ریدر اختصاصی و حالت آفلاین",
+  "name": "دیباچه",
+  "description": "کتابخانه فارسی خلاصه کتاب‌های برگزیده همراه با محیط مطالعه، جست‌وجو، علاقه‌مندی و یادداشت",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }
