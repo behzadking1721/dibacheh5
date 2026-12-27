@@ -1,6 +1,6 @@
 import React from 'react';
 import { Book } from '../types';
-import { Flame, Award, Crown, Sparkles, Bookmark, Clock, Star, ChevronLeft, BookOpen } from 'lucide-react';
+import { Flame, Award, Crown, Sparkles, Bookmark, ChevronLeft, ListChecks } from 'lucide-react';
 
 interface BookCuratedSectionsProps {
   books: Book[];
@@ -33,29 +33,18 @@ export const BookCuratedSections: React.FC<BookCuratedSectionsProps> = ({
 }) => {
   const sections: SectionConfig[] = [
     {
-      id: 'want-to-read',
-      title: 'کتاب‌هایی که باید بخوانید (قفسه مطالعه من)',
-      subtitle: 'لیست اختصاصی کتاب‌هایی که برای مطالعه آینده نشان کرده‌اید',
-      badge: 'برنامه مطالعه',
-      badgeColor: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20',
-      icon: <Bookmark className="w-4 h-4 text-amber-500 fill-amber-500" />,
-      filterFn: (b) => !!b.isWantToRead,
-      emptyMessage: 'هنوز کتابی در لیست «باید بخوانم» قرار نداده‌اید. با کلیک روی آیکون بوکمارک هر کتاب، آن را به این قفسه اضافه کنید.',
-      showWhenEmpty: true,
-    },
-    {
       id: 'trending',
-      title: 'کتاب‌های ترند و داغ هفته',
-      subtitle: 'محبوب‌ترین و پربازدیدترین خلاصه‌ها در بین کاربران',
-      badge: 'پربازدیدترین‌ها',
+      title: 'پیشنهادهای دیباچه',
+      subtitle: 'چند انتخاب خوب برای شروع؛ بدون ادعای ترند و رتبه‌بندی',
+      badge: 'انتخاب ما',
       badgeColor: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/20',
       icon: <Flame className="w-4 h-4 text-rose-500 fill-rose-500" />,
       filterFn: (b) => !!b.isTrending,
     },
     {
       id: 'editor-choice',
-      title: 'پیشنهادهای ویژه سردبیر',
-      subtitle: 'برگزیده‌ترین آثار تأثیرگذار به انتخاب تیم کارشناسی',
+      title: 'منتخب‌ها',
+      subtitle: 'کتاب‌هایی که ارزش یک شروع سریع را دارند',
       badge: 'پیشنهادی',
       badgeColor: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20',
       icon: <Award className="w-4 h-4 text-indigo-500 fill-indigo-500" />,
@@ -63,9 +52,9 @@ export const BookCuratedSections: React.FC<BookCuratedSectionsProps> = ({
     },
     {
       id: 'classics',
-      title: 'شاهکارهای مشهور و پرفروش تاریخ',
-      subtitle: 'کتاب‌های کلاسیک و مرجع که نگرش میلیون‌ها انسان را دگرگون کردند',
-      badge: 'پرفروش‌های جهانی',
+      title: 'کلاسیک‌های ماندگار',
+      subtitle: 'آثار مرجعی که هنوز خواندنشان می‌ارزد',
+      badge: 'کلاسیک',
       badgeColor: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20',
       icon: <Crown className="w-4 h-4 text-emerald-500 fill-emerald-500" />,
       filterFn: (b) => !!b.isClassic,
@@ -73,7 +62,7 @@ export const BookCuratedSections: React.FC<BookCuratedSectionsProps> = ({
     {
       id: 'new-releases',
       title: 'تازه‌ترین خلاصه‌های اضافه‌شده',
-      subtitle: 'جدیدترین آثار منتشر شده در سامانه برای به‌روز ماندن دانش شما',
+      subtitle: 'تازه‌ترین خلاصه‌های کتابخانه',
       badge: 'جدید',
       badgeColor: 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/20',
       icon: <Sparkles className="w-4 h-4 text-blue-500 fill-blue-500" />,
@@ -181,9 +170,9 @@ export const BookCuratedSections: React.FC<BookCuratedSectionsProps> = ({
 
                     {/* Bottom Metadata & Actions */}
                     <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-neutral-700/60 flex items-center justify-between text-[11px]">
-                      <span className="flex items-center gap-1 text-amber-500 font-semibold">
-                        <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                        <span>{book.rating}</span>
+                      <span className="flex items-center gap-1 text-neutral-500 dark:text-neutral-400">
+                        <ListChecks className="w-3 h-3" />
+                        <span>{book.chapters?.length || 1} بخش</span>
                       </span>
 
                       <button
@@ -193,7 +182,7 @@ export const BookCuratedSections: React.FC<BookCuratedSectionsProps> = ({
                         }}
                         className="text-blue-600 dark:text-blue-400 font-bold flex items-center gap-0.5 hover:underline"
                       >
-                        <span>مطالعه</span>
+                        <span>{book.progress > 0 && !book.isRead ? 'ادامه' : 'شروع'}</span>
                         <ChevronLeft className="w-3 h-3" />
                       </button>
                     </div>
