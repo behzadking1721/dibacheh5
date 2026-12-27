@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense, lazy } from 'react';
-import { initialBooks, categories, initialUserStats } from './data/sampleBooks';
+import { initialBooks, categoryDescriptions, initialUserStats } from './data/sampleBooks';
 import { Book, TabType, SortOption, Highlight, Note, UserStats, DailyReminderSettings } from './types';
 import { Header } from './components/Header';
 import { FilterBar } from './components/FilterBar';
@@ -17,7 +17,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 const DailyReminderModal = lazy(() => import('./components/DailyReminderModal').then((m) => ({ default: m.DailyReminderModal })));
 import { ReminderToast } from './components/ReminderToast';
 import { playReminderChime, triggerBrowserNotification } from './utils/notificationSound';
-import { localDateKey, matchesSearch as matchesSearchBook, mergeCatalog, safeParse } from './utils/bookLogic';
+import { allTags, categoryOptions, localDateKey, mergeCatalog, normalizeFa, readMinutes, safeParse, searchBooks, searchSuggestions, type SearchSuggestion } from './utils/bookLogic';
 import { RotateCcw, BookOpen, HardDriveDownload, Sparkles } from 'lucide-react';
 
 const Storage = {
@@ -41,6 +41,18 @@ const SAMPLE_HIGHLIGHT_IDS = new Set(['hl-1', 'hl-2']);
 
 const SAMPLE_NOTE_IDS = new Set(['nt-1']);
 
+const initialUrlState = () => {
+  if (typeof window === 'undefined') return { q: '', category: 'همه', tag: '', sort: 'relevance' as SortOption };
+  const params = new URLSearchParams(window.location.search);
+  const sort = params.get('sort');
+  return {
+    q: params.get('q') || '',
+    category: params.get('category') || 'همه',
+    tag: params.get('tag') || '',
+    sort: (['relevance', 'title', 'newest', 'oldest', 'shortest'].includes(sort || '') ? sort : 'relevance') as SortOption,
+  };
+};
+
 export default function App() {
   const [books, setBooks] = useState<Book[]>(() =>
     mergeCatalog(initialBooks, safeParse<unknown>(Storage.getItem('books'), null)),
@@ -62,8 +74,10 @@ export default function App() {
     return Array.isArray(saved) ? saved.filter((n) => !SAMPLE_NOTE_IDS.has(n.id)) : [];
   });
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('همه');
+  const [urlState] = useState(initialUrlState);
+  const [searchQuery, setSearchQuery] = useState(urlState.q);
+  const [selectedCategory, setSelectedCategory] = useState(urlState.category);
+  const [selectedTag, setSelectedTag] = useState(urlState.tag);
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
@@ -73,8 +87,8 @@ export default function App() {
   });
 
   const [currentTab, setCurrentTab] = useState<TabType>('home');
-  const [sortBy, setSortBy] = useState<SortOption>('title');
-  const [minRating, setMinRating] = useState(0);
+  const [sortBy, setSortBy] = useState<SortOption>(urlState.sort);
+  const [maxReadMinutes, setMaxReadMinutes] = useState(0);
   const [yearFrom, setYearFrom] = useState(1900);
   const [yearTo, setYearTo] = useState(new Date().getFullYear());
   const [showFilterPanel, setShowFilterPanel] = useState(false);
@@ -543,10 +557,45 @@ export default function App() {
 
   // Search commit
   const handleCommitSearch = (query: string) => {
-    if (!query.trim()) return;
-    const updated = [query, ...recentSearches.filter((q) => q !== query)].slice(0, 6);
-    setRecentSearches(updated);
-    Storage.setItem('recentSearches', JSON.stringify(updated));
+    const clean = query.trim().replace(/\s+/g, ' ');
+    if (!clean) return;
+    setRecentSearches((prev) => {
+      const updated = [clean, ...prev.filter((q) => normalizeFa(q) !== normalizeFa(clean))].slice(0, 6);
+      Storage.setItem('recentSearches', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const handleRemoveRecentSearch = (query: string) => {
+    setRecentSearches((prev) => {
+      const updated = prev.filter((q) => q !== query);
+      Storage.setItem('recentSearches', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const handleSelectSuggestion = (suggestion: SearchSuggestion) => {
+    if (suggestion.kind === 'book' && suggestion.bookId) {
+      const target = books.find((b) => b.id === suggestion.bookId);
+      handleCommitSearch(suggestion.label);
+      if (target) { setSelectedBook(target); setShowModal(true); }
+      return;
+    }
+    if (suggestion.kind === 'category') {
+      setSelectedCategory(suggestion.label);
+      setSearchQuery('');
+      setCurrentTab('home');
+      return;
+    }
+    if (suggestion.kind === 'tag') {
+      setSelectedTag(suggestion.label);
+      setSearchQuery('');
+      setCurrentTab('home');
+      return;
+    }
+    setSearchQuery(suggestion.label);
+    handleCommitSearch(suggestion.label);
+    setCurrentTab('home');
   };
 
   const handleClearRecentSearches = () => {
@@ -557,13 +606,11 @@ export default function App() {
   const handleClearAllFilters = () => {
     setSearchQuery('');
     setSelectedCategory('همه');
-    setMinRating(0);
+    setSelectedTag('');
+    setMaxReadMinutes(0);
+    setSortBy('relevance');
     setYearFrom(1900);
     setYearTo(new Date().getFullYear());
-  };
-
-  const handleToggleSort = () => {
-    setSortBy((prev) => (prev === 'title' ? 'year' : 'title'));
   };
 
   // Reset local data
@@ -589,37 +636,65 @@ export default function App() {
     return books.find((b) => b.isBookOfDay) || books[0];
   }, [books]);
 
-  // Filtered and sorted books
+  const categories = useMemo(() => categoryOptions(books), [books]);
+  const tags = useMemo(() => allTags(books), [books]);
+  const suggestions = useMemo(() => searchSuggestions(books, searchQuery), [books, searchQuery]);
+  const hasActiveFilters = Boolean(searchQuery.trim() || selectedCategory !== 'همه' || selectedTag || maxReadMinutes > 0 || yearFrom > 1900 || yearTo < new Date().getFullYear());
+
+  useEffect(() => {
+    if (selectedCategory !== 'همه' && !categories.some((c) => c.name === selectedCategory)) setSelectedCategory('همه');
+    if (selectedTag && !tags.some((t) => t.name === selectedTag)) setSelectedTag('');
+  }, [categories, tags, selectedCategory, selectedTag]);
+
+  // Shareable search/category/tag/sort state in the URL (book hash is preserved).
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (searchQuery.trim()) params.set('q', searchQuery.trim());
+    if (selectedCategory !== 'همه') params.set('category', selectedCategory);
+    if (selectedTag) params.set('tag', selectedTag);
+    if (sortBy !== 'relevance') params.set('sort', sortBy);
+    const query = params.toString();
+    const next = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+    if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+      history.replaceState(null, '', next);
+    }
+  }, [searchQuery, selectedCategory, selectedTag, sortBy]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const state = initialUrlState();
+      setSearchQuery(state.q);
+      setSelectedCategory(state.category);
+      setSelectedTag(state.tag);
+      setSortBy(state.sort);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Filtered, ranked and sorted books
   const filteredBooks = useMemo(() => {
-    const filtered = books.filter((book) => {
-      const matchesSearch = matchesSearchBook(book, searchQuery);
-
+    const base = books.filter((book) => {
       const matchesCategory = selectedCategory === 'همه' || book.category === selectedCategory;
-      const matchesRating = book.rating >= minRating;
+      const matchesTag = !selectedTag || (book.tags || []).includes(selectedTag);
       const matchesYear = book.publishYear >= yearFrom && book.publishYear <= yearTo;
-
+      const matchesReadTime = maxReadMinutes === 0 || readMinutes(book) <= maxReadMinutes;
       let matchesTab = true;
       if (currentTab === 'favorites') matchesTab = book.isFavorite;
       else if (currentTab === 'read') matchesTab = book.isRead;
       else if (currentTab === 'offline') matchesTab = !!book.isDownloaded;
       else if (currentTab === 'wantToRead') matchesTab = !!book.isWantToRead;
-
-      return matchesSearch && matchesCategory && matchesTab && matchesRating && matchesYear;
+      return matchesCategory && matchesTag && matchesTab && matchesYear && matchesReadTime;
     });
-
-    filtered.sort((a, b) => {
-      switch (sortBy) {
-        case 'rating':
-          return b.rating - a.rating;
-        case 'year':
-          return b.publishYear - a.publishYear;
-        default:
-          return a.title.localeCompare(b.title, 'fa');
-      }
+    const ranked = searchBooks(base, searchQuery);
+    if (sortBy === 'relevance') return ranked;
+    return [...ranked].sort((a, b) => {
+      if (sortBy === 'newest') return b.publishYear - a.publishYear || a.title.localeCompare(b.title, 'fa');
+      if (sortBy === 'oldest') return a.publishYear - b.publishYear || a.title.localeCompare(b.title, 'fa');
+      if (sortBy === 'shortest') return readMinutes(a) - readMinutes(b) || a.title.localeCompare(b.title, 'fa');
+      return a.title.localeCompare(b.title, 'fa');
     });
-
-    return filtered;
-  }, [books, searchQuery, selectedCategory, minRating, yearFrom, yearTo, currentTab, sortBy]);
+  }, [books, searchQuery, selectedCategory, selectedTag, maxReadMinutes, yearFrom, yearTo, currentTab, sortBy]);
 
   const totalFavorites = books.filter((b) => b.isFavorite).length;
   const totalRead = books.filter((b) => b.isRead).length;
@@ -696,20 +771,27 @@ export default function App() {
               recentSearches={recentSearches}
               onSelectRecentSearch={(term) => setSearchQuery(term)}
               onClearRecentSearches={handleClearRecentSearches}
+              onRemoveRecentSearch={handleRemoveRecentSearch}
+              suggestions={suggestions}
+              onSelectSuggestion={handleSelectSuggestion}
               showFilterPanel={showFilterPanel}
               onToggleFilterPanel={() => setShowFilterPanel(!showFilterPanel)}
-              minRating={minRating}
-              onSelectMinRating={setMinRating}
+              maxReadMinutes={maxReadMinutes}
+              onMaxReadMinutesChange={setMaxReadMinutes}
               yearFrom={yearFrom}
               onYearFromChange={setYearFrom}
               yearTo={yearTo}
               onYearToChange={setYearTo}
               onClearAllFilters={handleClearAllFilters}
               categories={categories}
+              totalBooks={books.length}
               selectedCategory={selectedCategory}
-              onSelectCategory={setSelectedCategory}
+              onSelectCategory={(category) => { setSelectedCategory(category); setCurrentTab('home'); }}
+              tags={tags}
+              selectedTag={selectedTag}
+              onSelectTag={(tag) => { setSelectedTag(tag); setCurrentTab('home'); }}
               sortBy={sortBy}
-              onToggleSort={handleToggleSort}
+              onSortChange={setSortBy}
               totalFiltered={filteredBooks.length}
               totalFavorites={totalFavorites}
               totalRead={totalRead}
@@ -720,7 +802,7 @@ export default function App() {
             />
 
             {/* Book of the Day Banner - Shown on Home tab when no search query is active */}
-            {currentTab === 'home' && !searchQuery && selectedCategory === 'همه' && bookOfDay && (
+            {currentTab === 'home' && !hasActiveFilters && bookOfDay && (
               <BookOfDayBanner
                 book={bookOfDay}
                 onSelect={(b) => {
@@ -732,7 +814,7 @@ export default function App() {
               />
             )}
 
-            {currentTab === 'home' && !searchQuery && selectedCategory === 'همه' && (
+            {currentTab === 'home' && !hasActiveFilters && (
               <ContinueReadingSection
                 books={books}
                 onSelectBook={(b) => { setSelectedBook(b); setShowModal(true); }}
@@ -741,8 +823,33 @@ export default function App() {
               />
             )}
 
+            {currentTab === 'home' && !hasActiveFilters && (
+              <section aria-labelledby="browse-categories-title" className="px-3 sm:px-4 pt-3">
+                <div className="flex items-center justify-between mb-2">
+                  <h2 id="browse-categories-title" className="text-sm sm:text-base font-bold">امروز چی می‌خوای بخونی؟</h2>
+                  <span className="text-xs text-neutral-400">{categories.length} موضوع</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {categories.map((category) => (
+                    <button
+                      key={category.name}
+                      type="button"
+                      onClick={() => setSelectedCategory(category.name)}
+                      className={`rounded-2xl border p-3 text-right transition-all hover:shadow-md active:scale-[0.99] ${isDarkMode ? 'bg-neutral-800/90 border-neutral-700 hover:border-blue-500' : 'bg-white border-neutral-200 hover:border-blue-300'}`}
+                    >
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-sm">{category.name}</span>
+                        <span className="text-[10px] rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 px-2 py-0.5">{category.count} کتاب</span>
+                      </span>
+                      <span className="mt-1 block text-[11px] leading-relaxed text-neutral-500 dark:text-neutral-400">{categoryDescriptions[category.name] || category.tags.slice(0, 3).join('، ')}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
             {/* Curated Recommendations by Subject / Topic (جدید، ترند، پیشنهادی، مشهور، باید بخوانم) */}
-            {currentTab === 'home' && !searchQuery && selectedCategory === 'همه' && (
+            {currentTab === 'home' && !hasActiveFilters && (
               <div className="px-3 sm:px-4 pt-1">
                 <BookCuratedSections
                   books={books}
@@ -779,13 +886,18 @@ export default function App() {
               ) : filteredBooks.length > 0 ? (
                 <div className="space-y-4 pb-8">
                   {/* Category / Library Heading when on Home */}
-                  {currentTab === 'home' && (searchQuery || selectedCategory !== 'همه') && (
-                    <div className="flex items-center justify-between pt-2 pb-1 border-b border-neutral-200/60 dark:border-neutral-800">
-                      <h3 className="text-sm sm:text-base font-bold">{searchQuery ? `نتیجه جست‌وجوی «${searchQuery}»` : selectedCategory}</h3>
-                      <span className="text-xs text-neutral-400">{filteredBooks.length} کتاب</span>
+                  {currentTab === 'home' && hasActiveFilters && (
+                    <div className="pt-2 pb-2 border-b border-neutral-200/60 dark:border-neutral-800">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm sm:text-base font-bold">{searchQuery ? `نتیجه جست‌وجوی «${searchQuery}»` : selectedTag ? `کتاب‌های #${selectedTag}` : selectedCategory}</h3>
+                        <span className="text-xs text-neutral-400 shrink-0">{filteredBooks.length} کتاب</span>
+                      </div>
+                      {selectedCategory !== 'همه' && categoryDescriptions[selectedCategory] && (
+                        <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{categoryDescriptions[selectedCategory]}</p>
+                      )}
                     </div>
                   )}
-                  {currentTab === 'home' && !searchQuery && selectedCategory === 'همه' && (
+                  {currentTab === 'home' && !hasActiveFilters && (
                     <div className="flex items-center justify-between pt-2 pb-1 border-b border-neutral-200/60 dark:border-neutral-800">
                       <h3 className="text-sm sm:text-base font-bold text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
                         <span>📚</span>
@@ -810,6 +922,8 @@ export default function App() {
                         onToggleWantToRead={toggleWantToRead}
                         onToggleRead={toggleRead}
                         onToggleDownload={toggleDownload}
+                        onSelectCategory={(category) => { setSelectedCategory(category); setCurrentTab('home'); }}
+                        onSelectTag={(tag) => { setSelectedTag(tag); setCurrentTab('home'); }}
                         isDarkMode={isDarkMode}
                       />
                     ))}
@@ -860,7 +974,20 @@ export default function App() {
                       ? 'نوبت مطالعه‌ات خالی است؛ با نشانک، کتاب بعدی را انتخاب کن.'
                       : 'چیزی پیدا نشد؛ یک کلمه دیگر امتحان کن یا فیلترها را پاک کن.'}
                   </p>
-                  {(searchQuery || selectedCategory !== 'همه' || minRating > 0) && (
+                  {currentTab === 'home' && hasActiveFilters && (
+                    <div className="pt-2 space-y-2">
+                      <p className="text-xs text-neutral-500 dark:text-neutral-400">شاید یکی از این موضوع‌ها به کارت بیاید:</p>
+                      <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                        {categories.slice(0, 4).map((category) => (
+                          <button key={category.name} type="button" onClick={() => { setSearchQuery(''); setSelectedTag(''); setSelectedCategory(category.name); }} className="rounded-full border border-neutral-300 dark:border-neutral-700 px-3 py-1.5 text-xs hover:border-blue-500">{category.name}</button>
+                        ))}
+                        {tags.slice(0, 4).map((tag) => (
+                          <button key={tag.name} type="button" onClick={() => { setSearchQuery(''); setSelectedCategory('همه'); setSelectedTag(tag.name); }} className="rounded-full bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 px-3 py-1.5 text-xs">#{tag.name}</button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {hasActiveFilters && (
                     <button
                       onClick={handleClearAllFilters}
                       className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-semibold"

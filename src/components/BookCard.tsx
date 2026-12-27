@@ -9,6 +9,8 @@ interface BookCardProps {
   onToggleRead: (id: number, e: React.MouseEvent) => void;
   onToggleWantToRead?: (id: number, e: React.MouseEvent) => void;
   onToggleDownload?: (id: number, e: React.MouseEvent) => void;
+  onSelectCategory?: (category: string) => void;
+  onSelectTag?: (tag: string) => void;
   isDarkMode: boolean;
 }
 
@@ -19,6 +21,8 @@ export const BookCard: React.FC<BookCardProps> = ({
   onToggleRead,
   onToggleWantToRead,
   onToggleDownload,
+  onSelectCategory,
+  onSelectTag,
   isDarkMode,
 }) => {
   const chapterCount = book.chapters?.length || 1;
@@ -167,9 +171,25 @@ export const BookCard: React.FC<BookCardProps> = ({
           </p>
 
           <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
-            <span className="text-[10px] font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded-md">
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onSelectCategory?.(book.category); }}
+              className="text-[10px] font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded-md hover:underline"
+              aria-label={`دیدن کتاب‌های دسته ${book.category}`}
+            >
               {book.category}
-            </span>
+            </button>
+            {(book.tags || []).slice(0, 2).map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onSelectTag?.(tag); }}
+                className="text-[10px] text-neutral-600 dark:text-neutral-300 bg-neutral-100 dark:bg-neutral-700/70 px-2 py-0.5 rounded-md hover:underline"
+                aria-label={`دیدن کتاب‌های با برچسب ${tag}`}
+              >
+                #{tag}
+              </button>
+            ))}
             <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-md">
               رایگان
             </span>
