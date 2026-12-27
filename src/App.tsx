@@ -13,13 +13,15 @@ import { GamificationBanner } from './components/GamificationBanner';
 const ChallengesModal = lazy(() => import('./components/ChallengesModal').then((m) => ({ default: m.ChallengesModal })));
 const NotesHighlightsView = lazy(() => import('./components/NotesHighlightsView').then((m) => ({ default: m.NotesHighlightsView })));
 const UserProfileView = lazy(() => import('./components/UserProfileView').then((m) => ({ default: m.UserProfileView })));
+const AboutContactView = lazy(() => import('./components/AboutContactView').then((m) => ({ default: m.AboutContactView })));
+import type { InfoSection } from './components/AboutContactView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 const DailyReminderModal = lazy(() => import('./components/DailyReminderModal').then((m) => ({ default: m.DailyReminderModal })));
 import { ReminderToast } from './components/ReminderToast';
 import { playReminderChime, triggerBrowserNotification } from './utils/notificationSound';
 import { allTags, categoryOptions, localDateKey, mergeCatalog, normalizeFa, readMinutes, safeParse, searchBooks, searchSuggestions, type SearchSuggestion } from './utils/bookLogic';
 import { parseBackup, type DibachehBackup } from './utils/libraryLogic';
-import { RotateCcw, BookOpen, HardDriveDownload, Sparkles } from 'lucide-react';
+import { RotateCcw, BookOpen, HardDriveDownload, Sparkles, Info, Lightbulb, MessageCircle } from 'lucide-react';
 
 const Storage = {
   getItem: (key: string): string | null => {
@@ -43,10 +45,12 @@ const SAMPLE_HIGHLIGHT_IDS = new Set(['hl-1', 'hl-2']);
 const SAMPLE_NOTE_IDS = new Set(['nt-1']);
 
 const initialUrlState = () => {
-  if (typeof window === 'undefined') return { q: '', category: 'همه', tag: '', sort: 'relevance' as SortOption };
+  if (typeof window === 'undefined') return { q: '', category: 'همه', tag: '', sort: 'relevance' as SortOption, page: 'about' as InfoSection };
   const params = new URLSearchParams(window.location.search);
   const sort = params.get('sort');
+  const page = params.get('page');
   return {
+    page: (page === 'contact' || page === 'suggest' ? page : 'about') as InfoSection,
     q: params.get('q') || '',
     category: params.get('category') || 'همه',
     tag: params.get('tag') || '',
@@ -87,7 +91,8 @@ export default function App() {
     return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
   });
 
-  const [currentTab, setCurrentTab] = useState<TabType>('home');
+  const [currentTab, setCurrentTab] = useState<TabType>(() => new URLSearchParams(window.location.search).has('page') ? 'about' : 'home');
+  const [infoSection, setInfoSection] = useState<InfoSection>(urlState.page);
   const [sortBy, setSortBy] = useState<SortOption>(urlState.sort);
   const [maxReadMinutes, setMaxReadMinutes] = useState(0);
   const [yearFrom, setYearFrom] = useState(1900);
@@ -630,8 +635,15 @@ export default function App() {
       localStorage.removeItem('app_ads');
       localStorage.removeItem('reader_theme');
       localStorage.removeItem('reader_font_size');
+      localStorage.removeItem('dibacheh_feedback_draft');
     } catch { /* ignore */ }
     setProfileVersion((v) => v + 1);
+  };
+
+  const openInfo = (section: InfoSection) => {
+    setInfoSection(section);
+    setCurrentTab('about');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleResetData = () => {
@@ -699,12 +711,13 @@ export default function App() {
     if (selectedCategory !== 'همه') params.set('category', selectedCategory);
     if (selectedTag) params.set('tag', selectedTag);
     if (sortBy !== 'relevance') params.set('sort', sortBy);
+    if (currentTab === 'about') params.set('page', infoSection);
     const query = params.toString();
     const next = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
     if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       history.replaceState(null, '', next);
     }
-  }, [searchQuery, selectedCategory, selectedTag, sortBy]);
+  }, [searchQuery, selectedCategory, selectedTag, sortBy, currentTab, infoSection]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -713,10 +726,28 @@ export default function App() {
       setSelectedCategory(state.category);
       setSelectedTag(state.tag);
       setSortBy(state.sort);
+      if (new URLSearchParams(window.location.search).has('page')) {
+        setInfoSection(state.page);
+        setCurrentTab('about');
+      }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  useEffect(() => {
+    const pageMeta = currentTab === 'about'
+      ? infoSection === 'suggest'
+        ? { title: 'پیشنهاد کتاب | دیباچه', description: 'کتابی را برای افزودن به دیباچه پیشنهاد بده و پیامت را با کپی، تلگرام یا GitHub بفرست.' }
+        : infoSection === 'contact'
+          ? { title: 'تماس و نظر | دیباچه', description: 'نظر، پیشنهاد بهبود یا گزارش ایراد دیباچه را آماده و با کپی، تلگرام یا GitHub ارسال کن.' }
+          : { title: 'درباره دیباچه | خلاصه کتاب فارسی', description: 'دیباچه چیست، خلاصه‌ها چطور کار می‌کنند، اطلاعاتت کجا می‌ماند و قدم‌های بعدی برنامه چیست.' }
+      : { title: 'دیباچه | خلاصه کتاب‌های برگزیده به فارسی', description: 'در دیباچه خلاصه کتاب‌های برگزیده را به فارسی بخوانید؛ با جست‌وجو، علاقه‌مندی، یادداشت و هایلایت.' };
+    document.title = pageMeta.title;
+    document.querySelector('meta[name="description"]')?.setAttribute('content', pageMeta.description);
+    document.querySelector('meta[property="og:title"]')?.setAttribute('content', pageMeta.title);
+    document.querySelector('meta[property="og:description"]')?.setAttribute('content', pageMeta.description);
+  }, [currentTab, infoSection]);
 
   // Filtered, ranked and sorted books
   const filteredBooks = useMemo(() => {
@@ -778,7 +809,7 @@ export default function App() {
         />
 
         {/* Gamification & Daily Goal Bar (Shown on Home and reading tabs) */}
-        {currentTab !== 'profile' && (userStats.xpPoints > 0 || userStats.streakDays > 0 || userStats.todayMinutesRead > 0) && (
+        {currentTab !== 'profile' && currentTab !== 'about' && (userStats.xpPoints > 0 || userStats.streakDays > 0 || userStats.todayMinutesRead > 0) && (
           <div className="pt-3">
             <GamificationBanner
               stats={userStats}
@@ -813,6 +844,16 @@ export default function App() {
             onExportBackup={handleExportBackup}
             onImportBackup={handleImportBackup}
             onResetData={resetLocalData}
+            onOpenInfo={openInfo}
+          />
+        ) : currentTab === 'about' ? (
+          <AboutContactView
+            section={infoSection}
+            bookCount={books.length}
+            categories={categories.map((category) => category.name)}
+            isDarkMode={isDarkMode}
+            onSectionChange={openInfo}
+            onGoHome={() => setCurrentTab('home')}
           />
         ) : (
           <>
@@ -1050,24 +1091,28 @@ export default function App() {
                       پاک کردن فیلترها و دیدن همه کتاب‌ها
                     </button>
                   )}
+                  {currentTab === 'home' && searchQuery.trim() && (
+                    <div>
+                      <button onClick={() => openInfo('suggest')} className="mt-1 px-4 py-2.5 rounded-2xl bg-blue-600 text-white text-xs font-bold">این کتاب را به دیباچه پیشنهاد بده</button>
+                    </div>
+                  )}
                 </div>
               )}
-
-              {/* Quick Footer toolbar */}
-              <div className="mt-4 pt-4 pb-8 border-t border-neutral-200/60 dark:border-neutral-800 flex items-center justify-between text-xs text-neutral-500">
-                <button
-                  onClick={handleResetData}
-                  className="flex items-center gap-1 hover:text-neutral-700 dark:hover:text-neutral-300 transition-colors"
-                  title="بازنشانی اطلاعات ذخیره‌شده در این مرورگر"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>بازنشانی اطلاعات من</span>
-                </button>
-
-              </div>
             </main>
           </>
         )}
+
+        <footer className="border-t border-neutral-200/70 dark:border-neutral-800 px-3 sm:px-4 py-5 pb-8">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-neutral-500 dark:text-neutral-400">
+            <p className="font-bold">دیباچه؛ خلاصه کتاب فارسی، ساده و شفاف</p>
+            <nav aria-label="پیوندهای دیباچه" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+              <button onClick={() => openInfo('about')} className="flex items-center gap-1 hover:text-blue-600 font-bold"><Info className="w-3.5 h-3.5" /> درباره</button>
+              <button onClick={() => openInfo('suggest')} className="flex items-center gap-1 hover:text-blue-600 font-bold"><Lightbulb className="w-3.5 h-3.5" /> پیشنهاد کتاب</button>
+              <button onClick={() => openInfo('contact')} className="flex items-center gap-1 hover:text-blue-600 font-bold"><MessageCircle className="w-3.5 h-3.5" /> تماس و نظر</button>
+              <button onClick={handleResetData} className="flex items-center gap-1 hover:text-red-600 font-bold" title="بازنشانی اطلاعات ذخیره‌شده در این مرورگر"><RotateCcw className="w-3.5 h-3.5" /> بازنشانی اطلاعات من</button>
+            </nav>
+          </div>
+        </footer>
 
         {/* Book Details Modal & Dynamic SEO */}
         <BookDetailsModal
