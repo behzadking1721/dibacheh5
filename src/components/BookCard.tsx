@@ -1,6 +1,6 @@
 import React from 'react';
 import { Book } from '../types';
-import { Heart, CheckCircle2, BookOpen, Star, Clock, HardDriveDownload, Sparkles, Bookmark, Flame, Award } from 'lucide-react';
+import { Heart, CheckCircle2, BookOpen, Clock, HardDriveDownload, Sparkles, Bookmark, Award, ListChecks } from 'lucide-react';
 
 interface BookCardProps {
   book: Book;
@@ -21,7 +21,7 @@ export const BookCard: React.FC<BookCardProps> = ({
   onToggleDownload,
   isDarkMode,
 }) => {
-  const reviewsCount = book.reviews?.length || 0;
+  const chapterCount = book.chapters?.length || 1;
 
   return (
     <div
@@ -61,8 +61,8 @@ export const BookCard: React.FC<BookCardProps> = ({
           )}
           {book.isTrending && !book.isBookOfDay && (
             <span className="px-1.5 py-0.5 rounded-md bg-rose-500 text-white text-[9px] font-black shadow-md flex items-center gap-0.5">
-              <Flame className="w-2.5 h-2.5" />
-              <span>ترند</span>
+              <Sparkles className="w-2.5 h-2.5" />
+              <span>پیشنهاد دیباچه</span>
             </span>
           )}
           {book.isEditorChoice && !book.isBookOfDay && !book.isTrending && (
@@ -181,19 +181,10 @@ export const BookCard: React.FC<BookCardProps> = ({
           </div>
         </div>
 
-        {/* Metadata row: time, rating, reviews */}
-        <div className="my-1.5 flex items-center gap-2.5 text-[11px] text-neutral-500 dark:text-neutral-400 flex-wrap">
-          <span className="flex items-center gap-1">
-            <Clock className="w-3 h-3 text-neutral-400" />
-            <span>{book.readTime}</span>
-          </span>
-          <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium">
-            <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-            <span>{book.rating}</span>
-            {reviewsCount > 0 && (
-              <span className="text-[10px] text-neutral-400 font-normal">({reviewsCount} نظر)</span>
-            )}
-          </span>
+        <p className="mt-2 text-xs leading-relaxed text-neutral-600 dark:text-neutral-300 line-clamp-2">{book.summary}</p>
+        <div className="my-2 flex items-center gap-3 text-[11px] text-neutral-500 dark:text-neutral-400 flex-wrap">
+          <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{book.readTime}</span>
+          <span className="flex items-center gap-1"><ListChecks className="w-3 h-3" />{chapterCount} بخش</span>
         </div>
 
         {/* Reading progress if active */}
@@ -218,7 +209,7 @@ export const BookCard: React.FC<BookCardProps> = ({
         <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-neutral-700/60">
           <span className="text-xs text-blue-600 dark:text-blue-400 group-hover:underline font-bold flex items-center gap-1">
             <BookOpen className="w-3.5 h-3.5" />
-            <span>مشخصات و مطالعه</span>
+            <span>{book.progress > 0 && !book.isRead ? 'ادامه و جزئیات' : 'دیدن خلاصه'}</span>
           </span>
 
           <button

@@ -8,7 +8,7 @@ const BookDetailsModal = lazy(() => import('./components/BookDetailsModal').then
 const ReaderModal = lazy(() => import('./components/ReaderModal').then((m) => ({ default: m.ReaderModal })));
 import { BookOfDayBanner } from './components/BookOfDayBanner';
 import { BookCuratedSections } from './components/BookCuratedSections';
-const SmartRecommendationsSection = lazy(() => import('./components/SmartRecommendationsSection').then((m) => ({ default: m.SmartRecommendationsSection })));
+import { ContinueReadingSection } from './components/ContinueReadingSection';
 import { GamificationBanner } from './components/GamificationBanner';
 const ChallengesModal = lazy(() => import('./components/ChallengesModal').then((m) => ({ default: m.ChallengesModal })));
 const NotesHighlightsView = lazy(() => import('./components/NotesHighlightsView').then((m) => ({ default: m.NotesHighlightsView })));
@@ -86,6 +86,7 @@ export default function App() {
 
   const [readerVisible, setReaderVisible] = useState(false);
   const [readerBook, setReaderBook] = useState<Book | null>(null);
+  const [readerChapterIndex, setReaderChapterIndex] = useState<number | undefined>(undefined);
 
   const [challengesVisible, setChallengesVisible] = useState(false);
   const [isPhoneFrame, setIsPhoneFrame] = useState(false);
@@ -451,7 +452,8 @@ export default function App() {
   };
 
   // Open in-app reader (100% Free)
-  const handleOpenReader = (book: Book) => {
+  const handleOpenReader = (book: Book, chapterIndex?: number) => {
+    setReaderChapterIndex(chapterIndex);
     if (window.location.hash.startsWith('#book-')) {
       history.replaceState(null, '', window.location.pathname);
     }
@@ -561,7 +563,7 @@ export default function App() {
   };
 
   const handleToggleSort = () => {
-    setSortBy((prev) => (prev === 'title' ? 'rating' : prev === 'rating' ? 'year' : 'title'));
+    setSortBy((prev) => (prev === 'title' ? 'year' : 'title'));
   };
 
   // Reset local data
@@ -655,7 +657,7 @@ export default function App() {
         />
 
         {/* Gamification & Daily Goal Bar (Shown on Home and reading tabs) */}
-        {currentTab !== 'profile' && (
+        {currentTab !== 'profile' && (userStats.xpPoints > 0 || userStats.streakDays > 0 || userStats.todayMinutesRead > 0) && (
           <div className="pt-3">
             <GamificationBanner
               stats={userStats}
@@ -730,23 +732,13 @@ export default function App() {
               />
             )}
 
-            {/* Smart Personalized Recommendations (پیشنهاد ویژه بر اساس تاریخچه مطالعه و علایق کاربر) */}
             {currentTab === 'home' && !searchQuery && selectedCategory === 'همه' && (
-              <div className="px-3 sm:px-4 pt-3">
-                <SmartRecommendationsSection
-                  books={books}
-                  highlights={highlights}
-                  notes={notes}
-                  onSelectBook={(b) => {
-                    setSelectedBook(b);
-                    setShowModal(true);
-                  }}
-                  onOpenReader={handleOpenReader}
-                  onToggleFavorite={toggleFavorite}
-                  onToggleWantToRead={toggleWantToRead}
-                  isDarkMode={isDarkMode}
-                />
-              </div>
+              <ContinueReadingSection
+                books={books}
+                onSelectBook={(b) => { setSelectedBook(b); setShowModal(true); }}
+                onOpenReader={handleOpenReader}
+                isDarkMode={isDarkMode}
+              />
             )}
 
             {/* Curated Recommendations by Subject / Topic (جدید، ترند، پیشنهادی، مشهور، باید بخوانم) */}
@@ -787,11 +779,17 @@ export default function App() {
               ) : filteredBooks.length > 0 ? (
                 <div className="space-y-4 pb-8">
                   {/* Category / Library Heading when on Home */}
+                  {currentTab === 'home' && (searchQuery || selectedCategory !== 'همه') && (
+                    <div className="flex items-center justify-between pt-2 pb-1 border-b border-neutral-200/60 dark:border-neutral-800">
+                      <h3 className="text-sm sm:text-base font-bold">{searchQuery ? `نتیجه جست‌وجوی «${searchQuery}»` : selectedCategory}</h3>
+                      <span className="text-xs text-neutral-400">{filteredBooks.length} کتاب</span>
+                    </div>
+                  )}
                   {currentTab === 'home' && !searchQuery && selectedCategory === 'همه' && (
                     <div className="flex items-center justify-between pt-2 pb-1 border-b border-neutral-200/60 dark:border-neutral-800">
                       <h3 className="text-sm sm:text-base font-bold text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
                         <span>📚</span>
-                        <span>تمامی خلاصه‌های کتاب موجود در کتابخانه</span>
+                        <span>همه خلاصه‌ها</span>
                       </h3>
                       <span className="text-xs text-neutral-400">
                         {filteredBooks.length} کتاب
@@ -853,21 +851,21 @@ export default function App() {
                   </div>
                   <p className="text-base font-medium text-neutral-600 dark:text-neutral-300">
                     {currentTab === 'favorites'
-                      ? 'هیچ کتابی در لیست علاقه‌مندی‌ها وجود ندارد.'
+                      ? 'هنوز کتابی را نشان نکرده‌ای؛ روی قلب هر کتاب بزن تا اینجا بیاید.'
                       : currentTab === 'read'
-                      ? 'هنوز کتابی را به عنوان خوانده‌شده ثبت نکرده‌اید.'
+                      ? 'هنوز کتابی را تمام نکرده‌ای؛ اولین خلاصه منتظر توست.'
                       : currentTab === 'offline'
-                      ? 'هنوز کتابی را برای مطالعه آفلاین ذخیره نکرده‌اید. برای دانلود، روی آیکون دانلود در هر کارت کتاب کلیک کنید.'
+                      ? 'هنوز کتابی برای آفلاین ذخیره نکرده‌ای؛ روی آیکون دانلود هر کتاب بزن.'
                       : currentTab === 'wantToRead'
-                      ? 'هیچ کتابی در نوبت مطالعه شما قرار ندارد. با کلیک روی نشانک هر کتاب، آن را به لیست «باید بخوانم» اضافه کنید.'
-                      : 'کتابی مطابق با جستجو و فیلترهای شما یافت نشد.'}
+                      ? 'نوبت مطالعه‌ات خالی است؛ با نشانک، کتاب بعدی را انتخاب کن.'
+                      : 'چیزی پیدا نشد؛ یک کلمه دیگر امتحان کن یا فیلترها را پاک کن.'}
                   </p>
                   {(searchQuery || selectedCategory !== 'همه' || minRating > 0) && (
                     <button
                       onClick={handleClearAllFilters}
                       className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-semibold"
                     >
-                      پاک کردن همه فیلترها و مشاهده همه کتاب‌ها
+                      پاک کردن فیلترها و دیدن همه کتاب‌ها
                     </button>
                   )}
                 </div>
@@ -914,6 +912,7 @@ export default function App() {
         {/* In-App Reader Modal with Highlighting, Notes, DRM security, and Similar Books */}
         <ReaderModal
           book={readerBook}
+          initialChapterIndex={readerChapterIndex}
           allBooks={books}
           isOpen={readerVisible}
           onClose={handleCloseReader}

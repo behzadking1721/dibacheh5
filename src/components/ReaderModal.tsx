@@ -21,6 +21,7 @@ import {
 
 interface ReaderModalProps {
   book: Book | null;
+  initialChapterIndex?: number;
   allBooks?: Book[];
   isOpen: boolean;
   onClose: (finalProgress?: number) => void;
@@ -39,6 +40,7 @@ interface ReaderModalProps {
 
 export const ReaderModal: React.FC<ReaderModalProps> = ({
   book,
+  initialChapterIndex,
   allBooks = [],
   isOpen,
   onClose,
@@ -97,8 +99,7 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({
   const [newNoteInput, setNewNoteInput] = useState('');
   const [selectedText, setSelectedText] = useState('');
   const [selectionPosition, setSelectionPosition] = useState<{ x: number; y: number } | null>(null);
-  const [drmWatermarkVisible, setDrmWatermarkVisible] = useState(true);
-  const [isZenMode, setIsZenMode] = useState(false);
+    const [isZenMode, setIsZenMode] = useState(false);
   const [zenToastVisible, setZenToastVisible] = useState(false);
 
   const contentRef = useRef<HTMLDivElement>(null);
@@ -134,13 +135,12 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({
       const initialProgress = book.progress || 0;
       setProgress(initialProgress);
       const chaptersCount = book.chapters?.length || 1;
-      const calculatedChapter = Math.min(
-        Math.floor(initialProgress * chaptersCount),
-        chaptersCount - 1
-      );
+      const calculatedChapter = initialChapterIndex !== undefined
+        ? Math.min(Math.max(initialChapterIndex, 0), chaptersCount - 1)
+        : Math.min(Math.floor(initialProgress * chaptersCount), chaptersCount - 1);
       setCurrentChapterIndex(Math.max(0, calculatedChapter));
     }
-  }, [book]);
+  }, [book, initialChapterIndex]);
 
   // Track reading time every 60 seconds of active reading
   useEffect(() => {
@@ -311,20 +311,6 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({
           isZenMode ? 'max-w-4xl sm:my-1 sm:rounded-2xl' : 'max-w-3xl sm:my-3 sm:rounded-3xl'
         } shadow-2xl overflow-hidden border relative ${themeClasses}`}
       >
-        {/* Anti-Piracy / DRM Dynamic Watermark layer (Technical & Security Optimization) */}
-        {!isZenMode && drmWatermarkVisible && (
-          <div className="absolute inset-0 pointer-events-none z-10 flex flex-col justify-around opacity-[0.035] dark:opacity-[0.05] overflow-hidden select-none">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div
-                key={i}
-                className="transform -rotate-12 whitespace-nowrap text-xs font-mono font-bold tracking-widest text-center"
-              >
-                دیباچه • خلاصه کتاب {book.title}
-              </div>
-            ))}
-          </div>
-        )}
-
         {/* Minimal Subtle Zen Mode Top Progress Bar */}
         {isZenMode && (
           <div className="absolute top-0 inset-x-0 h-1 bg-black/5 dark:bg-white/5 z-40">
@@ -648,9 +634,10 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({
                 key={chap.id}
                 onClick={() => {
                   setCurrentChapterIndex(idx);
-                  const newProgress = Math.round(((idx + 1) / chapters.length) * 100) / 100;
+                  const newProgress = Math.max(progress, Math.round((idx / chapters.length) * 100) / 100);
                   setProgress(newProgress);
                   onSaveProgress(book.id, newProgress);
+                  if (contentRef.current) contentRef.current.scrollTop = 0;
                 }}
                 className={`shrink-0 px-3 py-1 rounded-full border transition-all ${
                   currentChapterIndex === idx
@@ -681,7 +668,7 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({
                 <div className="mb-4 text-center">
                   <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-black/5 dark:bg-white/5 text-[11px] opacity-75">
                     <Highlighter className="w-3 h-3 text-amber-500" />
-                    <span>برای هایلایت کردن، متن دلخواه خود را در صفحه با ماوس یا لمس انتخاب کنید</span>
+                    <span>یک جمله خوب دیدی؟ انتخابش کن تا هایلایت شود</span>
                   </span>
                 </div>
               )}
@@ -749,7 +736,7 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({
                         className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all active:scale-95"
                       >
                         <CheckCircle2 className="w-4 h-4" />
-                        <span>پایان و ثبت خوانده‌شده (+۵۰ XP)</span>
+                        <span>تمامش کردم</span>
                       </button>
                     )}
                   </div>
@@ -769,7 +756,7 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({
 
           {/* Right/Left Drawer for Section Notes & Highlights */}
           {showNotesDrawer && (
-            <div className="w-72 sm:w-80 border-r border-inherit bg-inherit/95 backdrop-blur-md p-4 flex flex-col shrink-0 z-30 shadow-lg animate-in slide-in-from-right duration-200">
+            <div className="absolute inset-y-0 right-0 w-[88%] max-w-sm sm:static sm:w-80 border-r border-inherit bg-inherit/95 backdrop-blur-md p-4 flex flex-col shrink-0 z-30 shadow-lg animate-in slide-in-from-right duration-200">
               <div className="flex items-center justify-between pb-3 border-b border-inherit">
                 <h4 className="font-bold text-sm flex items-center gap-1.5">
                   <FileText className="w-4 h-4 text-blue-500" />
@@ -820,7 +807,7 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({
                         </p>
                         <button
                           onClick={() => onDeleteHighlight(hl.id)}
-                          className="absolute top-1.5 left-1.5 p-1 text-red-500 hover:bg-red-500/20 rounded-md opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="absolute top-1.5 left-1.5 p-1 text-red-500 hover:bg-red-500/20 rounded-md opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
                           title="حذف هایلایت"
                         >
                           <Trash2 className="w-3 h-3" />
@@ -844,7 +831,7 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({
                         <p className="text-[11px] leading-relaxed">{nt.text}</p>
                         <button
                           onClick={() => onDeleteNote(nt.id)}
-                          className="absolute top-1.5 left-1.5 p-1 text-red-500 hover:bg-red-500/20 rounded-md opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="absolute top-1.5 left-1.5 p-1 text-red-500 hover:bg-red-500/20 rounded-md opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
                           title="حذف یادداشت"
                         >
                           <Trash2 className="w-3 h-3" />
@@ -880,14 +867,17 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({
               <span>فصل قبلی</span>
             </button>
 
-            {/* Center: Mark Completed or Done */}
-            <button
-              onClick={handleFinish}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs active:scale-95 transition-all"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>پایان و ثبت خوانده‌شده (+۵۰ XP)</span>
-            </button>
+            {currentChapterIndex >= chapters.length - 1 ? (
+              <button
+                onClick={handleFinish}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs active:scale-95 transition-all"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>تمامش کردم</span>
+              </button>
+            ) : (
+              <span className="text-[11px] opacity-70">بخش {currentChapterIndex + 1} از {chapters.length}</span>
+            )}
 
             <button
               onClick={handleNextChapter}

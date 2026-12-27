@@ -1,6 +1,6 @@
 import React from 'react';
 import { Book } from '../types';
-import { Sparkles, Star, Clock, ChevronLeft, Bookmark } from 'lucide-react';
+import { Sparkles, ChevronLeft, Bookmark, ListChecks } from 'lucide-react';
 
 interface SimilarBooksProps {
   currentBook: Book;
@@ -18,8 +18,8 @@ export const SimilarBooks: React.FC<SimilarBooksProps> = ({
   onSelectBook,
   onToggleWantToRead,
   isDarkMode,
-  title = 'کتاب‌های مشابه و پیشنهادی',
-  subtitle = 'خوانندگانی که این کتاب را خوانده‌اند، این آثار را هم پیشنهاد کرده‌اند',
+  title = 'بعدش این‌ها را ببین',
+  subtitle = 'از همان دسته یا نزدیک به سلیقه این کتاب',
 }) => {
   // Find books in the same category first, then supplement with top rated
   const similarBooks = React.useMemo(() => {
@@ -101,12 +101,12 @@ export const SimilarBooks: React.FC<SimilarBooksProps> = ({
 
             {/* Bottom info */}
             <div className="mt-2 pt-1.5 border-t border-slate-100 dark:border-neutral-700/50 flex items-center justify-between text-[10px]">
-              <span className="flex items-center gap-0.5 text-amber-500 font-semibold">
-                <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
-                <span>{book.rating}</span>
+              <span className="flex items-center gap-0.5 text-neutral-500 dark:text-neutral-400">
+                <ListChecks className="w-2.5 h-2.5" />
+                <span>{book.chapters?.length || 1} بخش</span>
               </span>
               <span className="text-blue-600 dark:text-blue-400 font-medium flex items-center gap-0.5 group-hover:translate-x-[-2px] transition-transform">
-                <span>مطالعه</span>
+                <span>دیدن کتاب</span>
                 <ChevronLeft className="w-3 h-3" />
               </span>
             </div>

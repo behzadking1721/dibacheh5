@@ -214,7 +214,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             id="book-search-input"
             type="text"
             className="w-full bg-transparent border-none outline-none text-xs sm:text-sm placeholder-neutral-400"
-            placeholder="جستجو در کتاب‌ها، نویسندگان، دسته‌ها..."
+            placeholder="دنبال چه کتابی می‌گردی؟"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             onKeyDown={(e) => {
@@ -290,28 +290,6 @@ export const FilterBar: React.FC<FilterBarProps> = ({
               : 'bg-white border-neutral-200 text-neutral-800'
           }`}
         >
-          {/* Min Rating */}
-          <div>
-            <span className="block text-xs font-semibold mb-2">حداقل امتیاز:</span>
-            <div className="flex flex-wrap gap-1.5">
-              {[0, 3, 3.5, 4, 4.5].map((rating) => (
-                <button
-                  key={rating}
-                  onClick={() => onSelectMinRating(rating)}
-                  className={`px-3 py-1 text-xs rounded-full border transition-all ${
-                    minRating === rating
-                      ? 'bg-blue-600 border-blue-600 text-white font-medium'
-                      : isDarkMode
-                      ? 'bg-neutral-900 border-neutral-700 text-neutral-300 hover:bg-neutral-700'
-                      : 'bg-neutral-100 border-neutral-200 text-neutral-700 hover:bg-neutral-200'
-                  }`}
-                >
-                  {rating === 0 ? 'همه' : `⭐ ${rating}+`}
-                </button>
-              ))}
-            </div>
-          </div>
-
           {/* Year Range */}
           <div>
             <span className="block text-xs font-semibold mb-2">بازه سال انتشار (میلادی):</span>
@@ -393,17 +371,16 @@ export const FilterBar: React.FC<FilterBarProps> = ({
         >
           <ArrowUpDown className="w-3 h-3 text-neutral-400" />
           <span>
-            {sortBy === 'title' ? 'نام' : sortBy === 'rating' ? 'امتیاز' : 'سال'}
+            {sortBy === 'title' ? 'نام' : 'سال انتشار'}
           </span>
         </button>
       </div>
 
-      {/* Stats Counter Bar */}
-      <div className="px-4 py-1 text-center">
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">
-          {totalFiltered} کتاب &nbsp;|&nbsp; {totalWantToRead} در نوبت مطالعه &nbsp;|&nbsp; {totalDownloaded} آفلاین &nbsp;|&nbsp; {totalFavorites} نشان‌شده &nbsp;|&nbsp; {totalRead} خوانده‌شده
+      {(searchQuery || selectedCategory !== 'همه') && (
+        <p className="px-4 text-center text-xs text-neutral-500 dark:text-neutral-400" aria-live="polite">
+          {totalFiltered > 0 ? `${totalFiltered} کتاب پیدا شد` : 'کتابی پیدا نشد'}
         </p>
-      </div>
+      )}
     </div>
   );
 };

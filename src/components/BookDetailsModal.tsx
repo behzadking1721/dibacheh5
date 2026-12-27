@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Book, BookReview } from '../types';
 import { SimilarBooks } from './SimilarBooks';
-import { BookReviewsSection } from './BookReviewsSection';
 import {
   X,
   Heart,
   CheckCircle2,
-  Star,
   Clock,
   Calendar,
   Tag,
@@ -19,7 +17,6 @@ import {
   Check,
   Award,
   Bookmark,
-  MessageSquare
 } from 'lucide-react';
 
 interface BookDetailsModalProps {
@@ -31,7 +28,7 @@ interface BookDetailsModalProps {
   onToggleRead: (id: number) => void;
   onToggleWantToRead?: (id: number) => void;
   onToggleDownload: (id: number) => void;
-  onOpenReader: (book: Book) => void;
+  onOpenReader: (book: Book, chapterIndex?: number) => void;
   onSelectRelatedBook: (book: Book) => void;
   onAddReview?: (bookId: number, review: Omit<BookReview, 'id' | 'createdAt' | 'likesCount'>) => void;
   onLikeReview?: (reviewId: string) => void;
@@ -53,7 +50,7 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
   onLikeReview,
   isDarkMode,
 }) => {
-  const [activeTab, setActiveTab] = useState<'summary' | 'chapters' | 'reviews' | 'info'>('summary');
+  const [activeTab, setActiveTab] = useState<'summary' | 'chapters' | 'info'>('summary');
   const [copySuccess, setCopySuccess] = useState(false);
 
   // Fresh tab per book, Escape to close, lock background scroll
@@ -108,13 +105,6 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
       'datePublished': book.publishYear.toString(),
       'genre': book.category,
       'description': book.summary,
-      'aggregateRating': {
-        '@type': 'AggregateRating',
-        'ratingValue': book.rating.toString(),
-        'bestRating': '5',
-        'worstRating': '1',
-        'ratingCount': (book.reviews?.length || 10).toString(),
-      },
       'offers': {
         '@type': 'Offer',
         'price': '0',
@@ -287,7 +277,7 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
             <div className="flex-1 space-y-2">
               <div className="flex items-center justify-center sm:justify-start gap-1.5 flex-wrap">
                 <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-black">
-                  ۱۰۰٪ رایگان و آزاد
+                  خلاصه رایگان
                 </span>
                 {book.isWantToRead && (
                   <span className="px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[11px] font-bold">
@@ -309,10 +299,6 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
                 <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300">
                   <Clock className="w-3 h-3" />
                   {book.readTime}
-                </span>
-                <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-300">
-                  <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                  {book.rating}
                 </span>
                 <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300">
                   <Calendar className="w-3 h-3" />
@@ -367,17 +353,6 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
               <span>سرفصل‌ها ({book.chapters?.length || 1})</span>
             </button>
             <button
-              onClick={() => setActiveTab('reviews')}
-              className={`pb-1 transition border-b-2 flex items-center gap-1.5 shrink-0 ${
-                activeTab === 'reviews'
-                  ? 'border-blue-600 text-blue-600 dark:text-blue-400'
-                  : 'border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-white'
-              }`}
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-              <span>نظرات کاربران ({book.reviews?.length || 0})</span>
-            </button>
-            <button
               onClick={() => setActiveTab('info')}
               className={`pb-1 transition border-b-2 flex items-center gap-1.5 shrink-0 ${
                 activeTab === 'info'
@@ -386,13 +361,21 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
               }`}
             >
               <Info className="w-3.5 h-3.5" />
-              <span>شناسنامه و سئو</span>
+              <span>مشخصات کتاب</span>
             </button>
           </div>
 
           {/* TAB 1: SUMMARY & KEY POINTS */}
           {activeTab === 'summary' && (
             <div className="space-y-4">
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-2xl bg-blue-50 dark:bg-blue-950/50 p-3"><div className="font-black text-blue-700 dark:text-blue-300">{book.chapters?.length || 1}</div><div className="text-[10px] text-neutral-500 mt-0.5">بخش خلاصه</div></div>
+                <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 p-3"><div className="font-black text-emerald-700 dark:text-emerald-300">{book.keyPoints.length}</div><div className="text-[10px] text-neutral-500 mt-0.5">نکته کلیدی</div></div>
+                <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/50 p-3"><div className="font-black text-amber-700 dark:text-amber-300">{book.readTime}</div><div className="text-[10px] text-neutral-500 mt-0.5">زمان خواندن</div></div>
+              </div>
+              <p className="rounded-2xl border border-neutral-200/70 dark:border-neutral-800 p-3 text-xs leading-relaxed text-neutral-600 dark:text-neutral-300">
+                اگر به <b>{book.category}</b> علاقه داری و می‌خواهی ایده اصلی کتاب را سریع بگیری، این خلاصه برای توست.
+              </p>
               <div>
                 <h4 className="text-sm font-bold mb-2 flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
                   <BookOpen className="w-4 h-4" />
@@ -406,7 +389,7 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
               <div>
                 <h4 className="text-sm font-bold mb-2.5 flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
                   <Sparkles className="w-4 h-4" />
-                  <span>آموزه‌های کلیدی که در این کتاب می‌آموزید</span>
+                  <span>نکته‌هایی که با خودت می‌بری</span>
                 </h4>
                 <ul className="space-y-2">
                   {book.keyPoints.map((point, index) => (
@@ -441,9 +424,11 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
                     },
                   ]
               ).map((ch, idx) => (
-                <div
+                <button
+                  type="button"
                   key={ch.id || idx}
-                  className="p-3 rounded-2xl bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-100 dark:border-neutral-800 flex items-center justify-between gap-3"
+                  onClick={() => onOpenReader(book, idx)}
+                  className="w-full p-3 rounded-2xl bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-100 dark:border-neutral-800 flex items-center justify-between gap-3 text-right hover:border-blue-300 dark:hover:border-blue-700 transition"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="w-6 h-6 rounded-lg bg-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0">
@@ -451,22 +436,10 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
                     </span>
                     <span className="text-xs sm:text-sm font-bold truncate">{ch.title}</span>
                   </div>
-                  <span className="text-[11px] text-neutral-400 shrink-0">خلاصه اختصاصی</span>
-                </div>
+                  <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 shrink-0">خواندن این بخش</span>
+                </button>
               ))}
             </div>
-          )}
-
-          {/* TAB 3: USER REVIEWS & RATINGS */}
-          {activeTab === 'reviews' && (
-            <BookReviewsSection
-              bookId={book.id}
-              bookTitle={book.title}
-              reviews={book.reviews}
-              onAddReview={(rev) => onAddReview && onAddReview(book.id, rev)}
-              onLikeReview={(revId) => onLikeReview && onLikeReview(revId)}
-              isDarkMode={isDarkMode}
-            />
           )}
 
           {/* TAB 4: BOOK SPECIFICATIONS & SEO METRICS */}
@@ -475,7 +448,7 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
               <div className="p-3.5 rounded-2xl bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-100 dark:border-neutral-800 space-y-2">
                 <h5 className="font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
                   <Award className="w-4 h-4 text-amber-500" />
-                  <span>اطلاعات شناسنامه‌ای اثر</span>
+                  <span>مشخصات اثر اصلی</span>
                 </h5>
                 <div className="grid grid-cols-2 gap-2 text-neutral-600 dark:text-neutral-300">
                   <div>
@@ -499,15 +472,6 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
                 </div>
               </div>
 
-              {/* Dynamic SEO details */}
-              <div className="p-3 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/50 dark:bg-blue-950/30 text-neutral-600 dark:text-neutral-300 space-y-1">
-                <span className="font-bold text-blue-700 dark:text-blue-300 block">
-                  وضعیت سئو (Schema.org / Book & OpenGraph)
-                </span>
-                <p className="text-[11px] leading-relaxed">
-                  صفحه دارای متاتگ‌های داینامیک عنوان، توضیحات، و اسکیما است و لینک اشتراک‌گذاری مستقیم این کتاب در شبکه‌های اجتماعی برای ایندکس کامل فعال است.
-                </p>
-              </div>
             </div>
           )}
 
@@ -529,7 +493,7 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
             className="flex-1 py-3 px-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.98]"
           >
             <BookOpen className="w-5 h-5" />
-            <span>{book.progress > 0 ? 'ادامه مطالعه خلاصه' : 'شروع مطالعه رایگان'}</span>
+            <span>{book.isRead ? 'دوباره بخوان' : book.progress > 0 ? `ادامه مطالعه (${Math.round(book.progress * 100)}٪ خوانده‌ای)` : 'شروع مطالعه'}</span>
           </button>
         </div>
       </div>
