@@ -130,9 +130,9 @@ describe('about/contact feedback draft', () => {
 import { initialBooks } from '../data/sampleBooks';
 
 describe('completed catalog content', () => {
-  test('all 10 existing books have complete original summaries', () => {
-    expect(initialBooks).toHaveLength(10);
-    expect(initialBooks.map((b) => b.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  test('all 20 catalog books have complete original summaries', () => {
+    expect(initialBooks).toHaveLength(20);
+    expect(initialBooks.map((b) => b.id)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
     for (const book of initialBooks) {
       expect(book.cover).toBe('');
       expect(book.originalTitle).toBeTruthy();
@@ -155,6 +155,11 @@ describe('completed catalog content', () => {
     expect(byId.get(7)?.publishYear).toBe(2011);
     expect(byId.get(10)?.publishYear).toBe(2013);
     expect(byId.get(10)?.author).toContain('کوگا');
+    expect(byId.get(11)?.publishYear).toBe(2011);
+    expect(byId.get(12)?.publishYear).toBe(2020);
+    expect(byId.get(16)?.publishYear).toBe(2015);
+    expect(byId.get(19)?.author).toContain('رابینسون');
+    expect(byId.get(20)?.category).toBe('کسب‌وکار');
   });
   test('merge keeps progress/favorites and drops seeded sample reviews', () => {
     const saved = [{
