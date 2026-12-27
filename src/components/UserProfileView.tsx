@@ -8,6 +8,7 @@ import {
   Flame, HardDriveDownload, Heart, Highlighter, Library, Moon, RotateCcw, Save, Search,
   Shield, Sun, Target, Trash2, Upload, Zap, Info, Lightbulb, MessageCircle,
 } from 'lucide-react';
+import { BookCover } from './BookCover';
 
 interface Props {
   stats: UserStats;
@@ -238,7 +239,7 @@ export const UserProfileView: React.FC<Props> = (props) => {
             {visibleBooks.map((book) => (
               <div key={book.id} className="py-3 flex items-center gap-3">
                 <button onClick={() => props.onOpenBook(book)} className="flex items-center gap-3 flex-1 min-w-0 text-right">
-                  <img src={book.cover} alt="" referrerPolicy="no-referrer" className="w-11 h-16 rounded-xl object-cover shadow shrink-0" />
+                  <BookCover book={book} className="w-11 h-16 rounded-xl  shadow shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-black truncate">{book.title}</span>
                     <span className={`block text-[11px] truncate ${muted}`}>{book.author} • {book.category} • {book.readTime}</span>

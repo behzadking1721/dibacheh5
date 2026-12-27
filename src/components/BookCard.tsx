@@ -1,6 +1,7 @@
 import React from 'react';
 import { Book } from '../types';
 import { Heart, CheckCircle2, BookOpen, Clock, HardDriveDownload, Sparkles, Bookmark, Award, ListChecks } from 'lucide-react';
+import { BookCover } from './BookCover';
 
 interface BookCardProps {
   book: Book;
@@ -47,13 +48,7 @@ export const BookCard: React.FC<BookCardProps> = ({
     >
       {/* Book Cover Container */}
       <div className="relative shrink-0 w-22 sm:w-26 h-32 sm:h-38 rounded-xl overflow-hidden shadow-sm bg-neutral-200 dark:bg-neutral-700">
-        <img
-          src={book.cover}
-          alt={book.title}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-        />
+        <BookCover book={book} className="w-full h-full  transition-transform duration-300 group-hover:scale-105" />
 
         {/* Badges on cover */}
         <div className="absolute top-1.5 right-1.5 flex flex-col gap-1 items-end">

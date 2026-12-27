@@ -59,7 +59,11 @@ const searchableFields = (book: Book): Array<[string, number]> => [
   [book.category, 7],
   ...(book.tags || []).map((tag): [string, number] => [tag, 7]),
   [book.summary, 4],
+  [book.originalTitle || '', 8],
+  [book.mainIdea || '', 3],
+  [book.suitableFor || '', 2],
   ...(book.keyPoints || []).map((point): [string, number] => [point, 3]),
+  ...(book.practicalActions || []).map((action): [string, number] => [action, 2]),
   ...(book.chapters || []).flatMap((chapter): Array<[string, number]> => [
     [chapter.title, 3],
     [chapter.content, 1],
@@ -176,6 +180,11 @@ export const mergeCatalog = (catalog: Book[], saved: unknown): Book[] => {
   const savedById = new Map(savedBooks.filter((b) => b && typeof b.id === 'number').map((b) => [b.id, b]));
   const merged = catalog.map((book) => {
     const prev = savedById.get(book.id);
+    // Drop the old seeded sample reviews (rev-<book>-<n>); keep reviews the
+    // user actually wrote (rev-<timestamp>) and recompute rating from them.
+    const ownReviews = (Array.isArray(prev?.reviews) ? prev.reviews : []).filter(
+      (review) => review && typeof review.id === 'string' && !/^rev-\d+-\d+$/.test(review.id),
+    );
     return {
       ...book,
       isPurchased: true,
@@ -185,8 +194,10 @@ export const mergeCatalog = (catalog: Book[], saved: unknown): Book[] => {
       isWantToRead: prev?.isWantToRead ?? false,
       isDownloaded: prev?.isDownloaded ?? false,
       progress: Math.min(1, Math.max(0, prev?.progress ?? 0)),
-      reviews: Array.isArray(prev?.reviews) && prev.reviews.length ? prev.reviews : book.reviews,
-      rating: prev?.rating ?? book.rating,
+      reviews: ownReviews.length ? ownReviews : book.reviews,
+      rating: ownReviews.length
+        ? Number((ownReviews.reduce((sum, r) => sum + (r.rating || 0), 0) / ownReviews.length).toFixed(1))
+        : book.rating,
     };
   });
   const catalogIds = new Set(catalog.map((b) => b.id));

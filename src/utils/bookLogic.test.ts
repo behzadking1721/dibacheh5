@@ -126,3 +126,49 @@ describe('about/contact feedback draft', () => {
     expect(telegram.searchParams.get('text')).toContain('پیشنهاد کتاب');
   });
 });
+
+import { initialBooks } from '../data/sampleBooks';
+
+describe('completed catalog content', () => {
+  test('all 10 existing books have complete original summaries', () => {
+    expect(initialBooks).toHaveLength(10);
+    expect(initialBooks.map((b) => b.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    for (const book of initialBooks) {
+      expect(book.cover).toBe('');
+      expect(book.originalTitle).toBeTruthy();
+      expect(book.mainIdea).toBeTruthy();
+      expect(book.suitableFor).toBeTruthy();
+      expect(book.keyPoints).toHaveLength(6);
+      expect(book.practicalActions).toHaveLength(5);
+      expect(book.chapters).toHaveLength(6);
+      expect(book.chapters?.map((c) => c.id)).toEqual([1, 2, 3, 4, 5, 6]);
+      const words = (book.chapters || []).reduce((sum, c) => sum + c.content.trim().split(/\s+/).length, 0);
+      expect(words).toBeGreaterThan(1000);
+      expect(readMinutes(book)).toBeGreaterThanOrEqual(8);
+      expect(readMinutes(book)).toBeLessThanOrEqual(12);
+      expect(book.reviews).toEqual([]);
+    }
+  });
+  test('bibliographic corrections use original publication years', () => {
+    const byId = new Map(initialBooks.map((b) => [b.id, b]));
+    expect(byId.get(3)?.publishYear).toBe(1997);
+    expect(byId.get(7)?.publishYear).toBe(2011);
+    expect(byId.get(10)?.publishYear).toBe(2013);
+    expect(byId.get(10)?.author).toContain('کوگا');
+  });
+  test('merge keeps progress/favorites and drops seeded sample reviews', () => {
+    const saved = [{
+      ...initialBooks[0], title: 'عنوان قدیمی', isFavorite: true, progress: 0.5, rating: 4.9,
+      reviews: [
+        { id: 'rev-1-1', bookId: 1, userName: 'نمونه', rating: 5, comment: 'x', createdAt: '', likesCount: 0 },
+        { id: 'rev-1760000000000', bookId: 1, userName: 'من', rating: 4, comment: 'نظر واقعی', createdAt: '', likesCount: 0 },
+      ],
+    }];
+    const merged = mergeCatalog(initialBooks, saved);
+    expect(merged[0].isFavorite).toBe(true);
+    expect(merged[0].progress).toBe(0.5);
+    expect(merged[0].chapters).toHaveLength(6);
+    expect(merged[0].reviews?.map((r) => r.id)).toEqual(['rev-1760000000000']);
+    expect(merged[0].rating).toBe(4);
+  });
+});

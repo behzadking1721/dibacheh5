@@ -1,6 +1,7 @@
 import React from 'react';
 import { Book } from '../types';
 import { Flame, Award, Crown, Sparkles, Bookmark, ChevronLeft, ListChecks } from 'lucide-react';
+import { BookCover } from './BookCover';
 
 interface BookCuratedSectionsProps {
   books: Book[];
@@ -123,13 +124,7 @@ export const BookCuratedSections: React.FC<BookCuratedSectionsProps> = ({
                     <div>
                       {/* Cover & Overlay Actions */}
                       <div className="relative w-full h-44 sm:h-50 rounded-xl overflow-hidden shadow-2xs mb-2.5 bg-neutral-200 dark:bg-neutral-700 group">
-                        <img
-                          src={book.cover}
-                          alt={book.title}
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        />
+                        <BookCover book={book} className="w-full h-full  transition-transform duration-300 group-hover:scale-105" />
 
                         {/* Top Badges */}
                         <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
