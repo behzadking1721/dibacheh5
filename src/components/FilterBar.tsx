@@ -40,6 +40,7 @@ interface FilterBarProps {
   totalWantToRead?: number;
   totalNotesAndHighlights?: number;
   isDarkMode: boolean;
+  showCategories?: boolean;
 }
 
 export const FilterBar: React.FC<FilterBarProps> = ({
@@ -79,6 +80,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   totalWantToRead = 0,
   totalNotesAndHighlights = 0,
   isDarkMode,
+  showCategories = true,
 }) => {
   const currentYear = new Date().getFullYear();
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
@@ -103,137 +105,6 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 
   return (
     <div className="space-y-3">
-      {/* Tab Navigation */}
-      <nav aria-label="بخش‌های کتابخانه" className="flex items-center gap-1.5 px-3 py-1.5 overflow-x-auto no-scrollbar">
-        <button
-          id="tab-home"
-          onClick={() => onSelectTab('home')}
-          className={`shrink-0 flex items-center justify-center gap-1.5 py-2 px-3.5 rounded-full text-xs sm:text-sm font-medium transition-all ${
-            currentTab === 'home'
-              ? 'bg-blue-600 text-white shadow-xs font-bold'
-              : isDarkMode
-              ? 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'
-              : 'bg-white text-neutral-600 hover:bg-neutral-100 shadow-2xs'
-          }`}
-        >
-          <span>🏠</span>
-          <span>همه</span>
-        </button>
-
-        {/* Want to Read Tab (موضوع کتاب‌هایی که باید خوانده شود) */}
-        <button
-          id="tab-want-to-read"
-          onClick={() => onSelectTab('wantToRead')}
-          className={`shrink-0 flex items-center justify-center gap-1 py-2 px-3.5 rounded-full text-xs sm:text-sm font-medium transition-all ${
-            currentTab === 'wantToRead'
-              ? 'bg-amber-500 text-white shadow-xs font-bold'
-              : isDarkMode
-              ? 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'
-              : 'bg-white text-neutral-600 hover:bg-neutral-100 shadow-2xs'
-          }`}
-          title="کتاب‌هایی که در نوبت مطالعه قرار داده‌اید"
-        >
-          <span>🎯</span>
-          <span>باید بخوانم</span>
-          {totalWantToRead > 0 && (
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-              currentTab === 'wantToRead' ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-            }`}>
-              {totalWantToRead}
-            </span>
-          )}
-        </button>
-
-        <button
-          id="tab-offline"
-          onClick={() => onSelectTab('offline')}
-          className={`shrink-0 flex items-center justify-center gap-1 py-2 px-3.5 rounded-full text-xs sm:text-sm font-medium transition-all ${
-            currentTab === 'offline'
-              ? 'bg-purple-600 text-white shadow-xs font-bold'
-              : isDarkMode
-              ? 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'
-              : 'bg-white text-neutral-600 hover:bg-neutral-100 shadow-2xs'
-          }`}
-          title="کتاب‌های ذخیره شده برای استفاده بدون اینترنت"
-        >
-          <span>📥</span>
-          <span>آفلاین</span>
-          {totalDownloaded > 0 && (
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-              currentTab === 'offline' ? 'bg-white/25 text-white' : 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300'
-            }`}>
-              {totalDownloaded}
-            </span>
-          )}
-        </button>
-
-        <button
-          id="tab-favorites"
-          onClick={() => onSelectTab('favorites')}
-          className={`shrink-0 flex items-center justify-center gap-1 py-2 px-3.5 rounded-full text-xs sm:text-sm font-medium transition-all ${
-            currentTab === 'favorites'
-              ? 'bg-rose-600 text-white shadow-xs font-bold'
-              : isDarkMode
-              ? 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'
-              : 'bg-white text-neutral-600 hover:bg-neutral-100 shadow-2xs'
-          }`}
-        >
-          <span>❤️</span>
-          <span>علاقه‌مندی</span>
-          {totalFavorites > 0 && (
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-              currentTab === 'favorites' ? 'bg-white/25 text-white' : 'bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-300'
-            }`}>
-              {totalFavorites}
-            </span>
-          )}
-        </button>
-
-        <button
-          id="tab-read"
-          onClick={() => onSelectTab('read')}
-          className={`shrink-0 flex items-center justify-center gap-1 py-2 px-3.5 rounded-full text-xs sm:text-sm font-medium transition-all ${
-            currentTab === 'read'
-              ? 'bg-emerald-600 text-white shadow-xs font-bold'
-              : isDarkMode
-              ? 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'
-              : 'bg-white text-neutral-600 hover:bg-neutral-100 shadow-2xs'
-          }`}
-        >
-          <span>✅</span>
-          <span>خوانده‌شده</span>
-          {totalRead > 0 && (
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-              currentTab === 'read' ? 'bg-white/25 text-white' : 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300'
-            }`}>
-              {totalRead}
-            </span>
-          )}
-        </button>
-
-        <button
-          id="tab-notes"
-          onClick={() => onSelectTab('notes')}
-          className={`shrink-0 flex items-center justify-center gap-1 py-2 px-3.5 rounded-full text-xs sm:text-sm font-medium transition-all ${
-            currentTab === 'notes'
-              ? 'bg-indigo-600 text-white shadow-xs font-bold'
-              : isDarkMode
-              ? 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'
-              : 'bg-white text-neutral-600 hover:bg-neutral-100 shadow-2xs'
-          }`}
-        >
-          <span>✍️</span>
-          <span>یادداشت‌ها</span>
-          {totalNotesAndHighlights > 0 && (
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-              currentTab === 'notes' ? 'bg-white/25 text-white' : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
-            }`}>
-              {totalNotesAndHighlights}
-            </span>
-          )}
-        </button>
-      </nav>
-
       {/* Search and Filter Toggle */}
       <div className="flex items-start gap-2 px-3">
         <div ref={searchBoxRef} className="relative flex-1">
@@ -332,7 +203,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       </div>
 
       {/* Recent Searches Chips — only this browser, only what the user searched */}
-      {recentSearches.length > 0 && !searchQuery && (
+      {recentSearches.length > 0 && !searchQuery && suggestionsOpen && (
         <div className="flex items-center gap-2 px-3 overflow-x-auto pb-1 text-xs no-scrollbar">
           <span className="text-neutral-400 shrink-0 flex items-center gap-1">
             <Clock className="w-3 h-3" />
@@ -402,6 +273,41 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             </select>
           </div>
 
+          <div>
+            <label htmlFor="sort-by-select" className="block text-xs font-semibold mb-2">مرتب‌سازی</label>
+            <select
+              id="sort-by-select"
+              value={sortBy}
+              onChange={(e) => onSortChange(e.target.value as SortOption)}
+              className={`w-full text-xs py-2 px-2 rounded-lg border outline-none ${isDarkMode ? 'bg-neutral-900 border-neutral-700 text-white' : 'bg-neutral-100 border-neutral-200 text-neutral-800'}`}
+            >
+              <option value="relevance">{searchQuery ? 'مرتبط‌ترین' : 'پیشنهاد دیباچه'}</option>
+              <option value="title">نام کتاب</option>
+              <option value="newest">تازه‌ترین انتشار</option>
+              <option value="oldest">قدیمی‌ترین انتشار</option>
+              <option value="shortest">کوتاه‌ترین خواندن</option>
+            </select>
+          </div>
+
+          {tags.length > 0 && (
+            <div>
+              <span className="block text-xs font-semibold mb-2">برچسب‌های موضوعی</span>
+              <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label="برچسب‌های موضوعی">
+                {tags.slice(0, 24).map((tag) => (
+                  <button
+                    key={tag.name}
+                    type="button"
+                    aria-pressed={selectedTag === tag.name}
+                    onClick={() => onSelectTag(selectedTag === tag.name ? '' : tag.name)}
+                    className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] transition-all ${selectedTag === tag.name ? 'bg-purple-600 text-white font-semibold' : isDarkMode ? 'bg-neutral-900/70 text-neutral-300 hover:bg-neutral-700' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'}`}
+                  >
+                    #{tag.name}{tag.count > 1 ? ` (${tag.count})` : ''}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="pt-1 flex items-center justify-between border-t border-neutral-200/40 dark:border-neutral-700/60">
             <button
               onClick={onClearAllFilters}
@@ -420,24 +326,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       )}
 
       {/* Categories with real counts */}
+      {showCategories && (
       <div className="px-3 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-xs font-bold text-neutral-500 dark:text-neutral-400">موضوع‌ها</h2>
-          <label className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
-            <span>مرتب‌سازی</span>
-            <select
-              id="sort-by-select"
-              value={sortBy}
-              onChange={(e) => onSortChange(e.target.value as SortOption)}
-              className={`rounded-full border px-2 py-1.5 text-xs font-medium outline-none ${isDarkMode ? 'bg-neutral-800 border-neutral-700 text-neutral-200' : 'bg-white border-neutral-200 text-neutral-700'}`}
-            >
-              <option value="relevance">{searchQuery ? 'مرتبط‌ترین' : 'پیشنهاد دیباچه'}</option>
-              <option value="title">نام کتاب</option>
-              <option value="newest">تازه‌ترین انتشار</option>
-              <option value="oldest">قدیمی‌ترین انتشار</option>
-              <option value="shortest">کوتاه‌ترین خواندن</option>
-            </select>
-          </label>
         </div>
         <div className="flex items-center gap-1.5 overflow-x-auto py-1 no-scrollbar" role="group" aria-label="دسته‌بندی کتاب‌ها">
           <button
@@ -460,22 +352,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             </button>
           ))}
         </div>
-        {tags.length > 0 && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar" role="group" aria-label="برچسب‌های موضوعی">
-            {tags.slice(0, 14).map((tag) => (
-              <button
-                key={tag.name}
-                type="button"
-                aria-pressed={selectedTag === tag.name}
-                onClick={() => onSelectTag(selectedTag === tag.name ? '' : tag.name)}
-                className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] transition-all ${selectedTag === tag.name ? 'bg-purple-600 text-white font-semibold' : isDarkMode ? 'bg-neutral-800/70 text-neutral-400 hover:bg-neutral-700' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'}`}
-              >
-                #{tag.name}{tag.count > 1 ? ` (${tag.count})` : ''}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
+      )}
 
       {activeFilterCount > 0 && (
         <div className="px-3 flex items-center justify-center gap-2 flex-wrap text-xs" aria-live="polite">

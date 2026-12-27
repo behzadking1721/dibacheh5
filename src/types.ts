@@ -120,6 +120,6 @@ export interface AchievementBadge {
   unlockedAt?: string;
 }
 
-export type TabType = 'home' | 'wantToRead' | 'favorites' | 'read' | 'notes' | 'offline' | 'profile' | 'about' | 'admin';
+export type TabType = 'home' | 'categories' | 'library' | 'wantToRead' | 'favorites' | 'read' | 'notes' | 'offline' | 'profile' | 'about' | 'admin';
 export type SortOption = 'relevance' | 'title' | 'newest' | 'oldest' | 'shortest';
 export type ReaderTheme = 'light' | 'yellow' | 'sepia' | 'dark' | 'amoled';

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Moon, Sun, Smartphone, Monitor, User, BookOpen, Bell, Info, Shield } from 'lucide-react';
+import { Moon, Sun, Smartphone, Monitor, User, Bell, Info, Shield, Home, LayoutGrid, Library } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 import { TabType } from '../types';
 
@@ -28,7 +28,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   return (
     <header className="bg-blue-600 text-white shadow-md relative z-10 transition-colors duration-200">
-      <div className="max-w-4xl mx-auto px-4 py-3 sm:py-4 sm:px-6">
+      <div className="max-w-6xl mx-auto px-3 py-2.5 sm:py-3 sm:px-5">
         <div className="flex items-center justify-between">
           <div
             onClick={() => onChangeTab('home')}
@@ -44,11 +44,30 @@ export const Header: React.FC<HeaderProps> = ({
                   رایگان
                 </span>
               </h1>
-              <p className="text-blue-100 text-[11px] sm:text-xs">
+              <p className="hidden text-blue-100 text-[11px] sm:block sm:text-xs">
                 خلاصه برترین کتاب‌های جهان در ۱۵ دقیقه
               </p>
             </div>
           </div>
+
+          <nav aria-label="ناوبری اصلی" className="hidden items-center gap-1 md:flex">
+            {([
+              { id: 'home', label: 'خانه', icon: <Home className="w-4 h-4" /> },
+              { id: 'categories', label: 'دسته‌بندی', icon: <LayoutGrid className="w-4 h-4" /> },
+              { id: 'library', label: 'کتابخانه من', icon: <Library className="w-4 h-4" /> },
+              { id: 'profile', label: 'پروفایل', icon: <User className="w-4 h-4" /> },
+            ] as const).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={currentTab === item.id ? 'page' : undefined}
+                onClick={() => onChangeTab(item.id)}
+                className={`flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold transition ${currentTab === item.id ? 'bg-white text-blue-700 shadow-xs' : 'bg-white/10 text-white hover:bg-white/20'}`}
+              >
+                {item.icon}{item.label}
+              </button>
+            ))}
+          </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
             {/* PWA Install Button */}
@@ -58,7 +77,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               id="header-user-profile-btn"
               onClick={() => onChangeTab(currentTab === 'profile' ? 'home' : 'profile')}
-              className={`p-1.5 rounded-full transition-all flex items-center gap-1 text-xs font-bold ${
+              className={`hidden p-1.5 rounded-full transition-all items-center gap-1 text-xs font-bold ${
                 currentTab === 'profile'
                   ? 'bg-white text-blue-600 shadow-xs'
                   : 'bg-white/10 hover:bg-white/20 text-white'
@@ -72,7 +91,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               id="header-about-btn"
               onClick={() => onChangeTab(currentTab === 'about' ? 'home' : 'about')}
-              className={`p-1.5 rounded-full transition-all flex items-center gap-1 text-xs font-bold ${
+              className={`flex p-1.5 rounded-full transition-all items-center gap-1 text-xs font-bold ${
                 currentTab === 'about'
                   ? 'bg-white text-blue-600 shadow-xs'
                   : 'bg-white/10 hover:bg-white/20 text-white'
@@ -87,7 +106,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 id="header-admin-btn"
                 onClick={() => onChangeTab(currentTab === 'admin' ? 'home' : 'admin')}
-                className={`p-1.5 rounded-full transition-all flex items-center gap-1 text-xs font-bold ${
+                className={`flex p-1.5 rounded-full transition-all items-center gap-1 text-xs font-bold ${
                   currentTab === 'admin'
                     ? 'bg-white text-blue-600 shadow-xs'
                     : 'bg-white/10 hover:bg-white/20 text-white'
