@@ -111,6 +111,6 @@ export interface AchievementBadge {
   unlockedAt?: string;
 }
 
-export type TabType = 'home' | 'wantToRead' | 'favorites' | 'read' | 'notes' | 'offline' | 'profile';
+export type TabType = 'home' | 'wantToRead' | 'favorites' | 'read' | 'notes' | 'offline' | 'profile' | 'about';
 export type SortOption = 'relevance' | 'title' | 'newest' | 'oldest' | 'shortest';
 export type ReaderTheme = 'light' | 'yellow' | 'sepia' | 'dark' | 'amoled';

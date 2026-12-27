@@ -6,7 +6,7 @@ import { normalizeFa } from '../utils/bookLogic';
 import {
   Bell, Bookmark, BookOpen, CheckCircle2, ChevronLeft, Clock, Download, Edit2, FileText,
   Flame, HardDriveDownload, Heart, Highlighter, Library, Moon, RotateCcw, Save, Search,
-  Shield, Sun, Target, Trash2, Upload, Zap,
+  Shield, Sun, Target, Trash2, Upload, Zap, Info, Lightbulb, MessageCircle,
 } from 'lucide-react';
 
 interface Props {
@@ -31,6 +31,7 @@ interface Props {
   onExportBackup: () => void;
   onImportBackup: (text: string) => boolean;
   onResetData: () => void;
+  onOpenInfo: (section: 'about' | 'contact' | 'suggest') => void;
 }
 
 const AVATARS = ['📚', '🦉', '🌿', '☕', '🚀', '🎧', '✨', '🐱'];
@@ -299,6 +300,16 @@ export const UserProfileView: React.FC<Props> = (props) => {
             </div>
           </div>
         )}
+      </section>
+
+      <section className={`p-4 rounded-3xl border shadow-xs ${card}`}>
+        <h3 className="font-black">دیباچه و تو</h3>
+        <p className={`text-xs leading-6 mt-1 ${muted}`}>درباره دیباچه بخوان، کتاب پیشنهاد بده یا نظرت را برای بهترشدن برنامه آماده کن.</p>
+        <div className="grid sm:grid-cols-3 gap-2 mt-3">
+          <button onClick={() => props.onOpenInfo('about')} className="px-3 py-3 rounded-2xl bg-neutral-100 dark:bg-neutral-800 text-xs font-bold flex items-center justify-center gap-2"><Info className="w-4 h-4 text-blue-500" /> درباره دیباچه</button>
+          <button onClick={() => props.onOpenInfo('suggest')} className="px-3 py-3 rounded-2xl bg-blue-600 text-white text-xs font-bold flex items-center justify-center gap-2"><Lightbulb className="w-4 h-4" /> پیشنهاد کتاب</button>
+          <button onClick={() => props.onOpenInfo('contact')} className="px-3 py-3 rounded-2xl bg-neutral-100 dark:bg-neutral-800 text-xs font-bold flex items-center justify-center gap-2"><MessageCircle className="w-4 h-4 text-emerald-500" /> تماس و نظر</button>
+        </div>
       </section>
 
       <UserAchievementsSection stats={stats} books={books} notesCount={notes.length} highlightsCount={highlights.length} isDarkMode={isDarkMode} />

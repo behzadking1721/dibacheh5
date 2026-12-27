@@ -98,3 +98,31 @@ describe('library and backup', () => {
     expect(parsed?.readerFontSize).toBe('base');
   });
 });
+
+import { buildFeedbackMessage, buildGitHubIssueUrl, buildTelegramShareUrl, sanitizeFeedbackDraft, validateFeedbackDraft } from './feedbackLogic';
+
+describe('about/contact feedback draft', () => {
+  test('suggestion validation is honest and specific', () => {
+    expect(validateFeedbackDraft({ type: 'suggest-book', title: '', author: '', category: '', message: 'کوتاه', name: '' })).toHaveLength(2);
+    expect(validateFeedbackDraft({ type: 'feedback', title: '', author: '', category: '', message: 'این یک نظر کامل است', name: '' })).toEqual([]);
+  });
+  test('draft sanitization limits fields and unknown type', () => {
+    const draft = sanitizeFeedbackDraft({ type: 'bad', title: 'x'.repeat(200), message: 'y'.repeat(3000) });
+    expect(draft.type).toBe('suggest-book');
+    expect(draft.title).toHaveLength(120);
+    expect(draft.message).toHaveLength(2000);
+    expect(sanitizeFeedbackDraft('junk').message).toBe('');
+  });
+  test('message and share URLs encode Persian content without fake submission', () => {
+    const draft = { type: 'suggest-book' as const, title: 'انسان خردمند', author: 'یووال نوح هراری', category: 'تاریخ', message: 'برای فهم تاریخ بشر خیلی کمک می‌کند', name: 'بهزاد' };
+    expect(buildFeedbackMessage(draft)).toContain('کتاب: انسان خردمند');
+    expect(buildFeedbackMessage(draft)).toContain('چرا این کتاب؟');
+    const issue = new URL(buildGitHubIssueUrl(draft));
+    expect(issue.origin + issue.pathname).toBe('https://github.com/behzadking1721/dibacheh5/issues/new');
+    expect(issue.searchParams.get('title')).toContain('انسان خردمند');
+    expect(issue.searchParams.get('body')).toContain('یووال نوح هراری');
+    const telegram = new URL(buildTelegramShareUrl(draft));
+    expect(telegram.origin + telegram.pathname).toBe('https://t.me/share/url');
+    expect(telegram.searchParams.get('text')).toContain('پیشنهاد کتاب');
+  });
+});

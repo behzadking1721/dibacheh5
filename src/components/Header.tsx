@@ -1,5 +1,5 @@
 import React from 'react';
-import { Moon, Sun, Smartphone, Monitor, User, BookOpen, Bell } from 'lucide-react';
+import { Moon, Sun, Smartphone, Monitor, User, BookOpen, Bell, Info } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 import { TabType } from '../types';
 
@@ -65,6 +65,20 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <User className="w-4 h-4" />
               <span className="hidden sm:inline">پروفایل</span>
+            </button>
+
+            <button
+              id="header-about-btn"
+              onClick={() => onChangeTab(currentTab === 'about' ? 'home' : 'about')}
+              className={`p-1.5 rounded-full transition-all flex items-center gap-1 text-xs font-bold ${
+                currentTab === 'about'
+                  ? 'bg-white text-blue-600 shadow-xs'
+                  : 'bg-white/10 hover:bg-white/20 text-white'
+              }`}
+              title="درباره دیباچه، تماس و پیشنهاد کتاب"
+            >
+              <Info className="w-4 h-4" />
+              <span className="hidden md:inline">درباره و تماس</span>
             </button>
 
             {/* Daily Reminder Button */}
