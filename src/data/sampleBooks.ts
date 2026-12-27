@@ -1,6 +1,7 @@
 import { Book, UserStats } from '../types';
 import contentPart1 from './content-part1.json';
 import contentPart2 from './content-part2.json';
+import contentPart3 from './content-part3.json';
 
 export const initialUserStats: UserStats = {
   streakDays: 0,
@@ -413,9 +414,29 @@ const catalogBase: Book[] = [
       }
     ]
   }
+  ,
+  ...([
+    [11, 'هنر شفاف اندیشیدن', 'رولف دوبلی', '#0F766E', 'روان‌شناسی', ['خطای ذهنی', 'تصمیم‌گیری', 'تفکر', 'سوگیری'], 2011, true, false],
+    [12, 'روان‌شناسی پول', 'مورگان هاوزل', '#15803D', 'مالی', ['پول', 'سرمایه‌گذاری', 'رفتار مالی', 'ثروت'], 2020, true, true],
+    [13, 'پدر پولدار، پدر بی‌پول', 'رابرت کیوساکی', '#B45309', 'مالی', ['پول', 'دارایی', 'سرمایه‌گذاری', 'آموزش مالی'], 1997, false, true],
+    [14, 'آیین دوست‌یابی', 'دیل کارنگی', '#DB2777', 'روابط و ارتباط', ['روابط', 'ارتباط', 'دوستی', 'تأثیرگذاری'], 1936, false, true],
+    [15, 'ارتباط بدون خشونت', 'مارشال روزنبرگ', '#0891B2', 'روابط و ارتباط', ['ارتباط', 'همدلی', 'گفت‌وگو', 'حل تعارض'], 1999, true, false],
+    [16, 'انسان خداگونه', 'یووال نوح هراری', '#7C3AED', 'تاریخ', ['آینده', 'فناوری', 'هوش مصنوعی', 'انسان'], 2015, true, false],
+    [17, 'دنیای سوفی', 'یوستین گوردر', '#4F46E5', 'فلسفه', ['فلسفه', 'تاریخ فلسفه', 'رمان', 'پرسشگری'], 1991, false, true],
+    [18, 'قورباغه را قورت بده', 'برایان تریسی', '#65A30D', 'خودسازی', ['بهره‌وری', 'اولویت‌بندی', 'مدیریت زمان', 'اهمال‌کاری'], 2001, false, false],
+    [19, 'چرا ملت‌ها شکست می‌خورند', 'دارون عجم‌اوغلو و جیمز رابینسون', '#991B1B', 'تاریخ', ['اقتصاد', 'نهادها', 'قدرت', 'توسعه'], 2012, true, false],
+    [20, 'از خوب به عالی', 'جیم کالینز', '#1D4ED8', 'کسب‌وکار', ['رهبری', 'مدیریت', 'سازمان', 'رشد'], 2001, true, true],
+  ] as const).map(([id, title, author, accentColor, category, tags, publishYear, isEditorChoice, isClassic]): Book => ({
+    id, title, author, cover: '', accentColor, category, tags: [...tags],
+    readTime: '۱۰ دقیقه', rating: 0, publishYear,
+    isFavorite: false, isRead: false, isPurchased: true, isDownloaded: false,
+    isWantToRead: false, isTrending: false, isEditorChoice, isClassic, isNew: true,
+    price: 0, progress: 0, summary: '', keyPoints: [], chapters: [],
+  }))
+
 ];
 
-const completedContent = [...contentPart1, ...contentPart2];
+const completedContent = [...contentPart1, ...contentPart2, ...contentPart3];
 const contentById = new Map(completedContent.map((item) => [item.id, item]));
 
 /** Bibliographic corrections use each work's original publication year. */
@@ -435,13 +456,23 @@ const bibliographic: Record<number, Partial<Book>> = {
     originalTitle: 'The Courage to Be Disliked',
     publishYear: 2013,
   },
+  11: { originalTitle: 'The Art of Thinking Clearly', publishYear: 2011 },
+  12: { originalTitle: 'The Psychology of Money', publishYear: 2020 },
+  13: { originalTitle: 'Rich Dad Poor Dad', publishYear: 1997 },
+  14: { originalTitle: 'How to Win Friends and Influence People', publishYear: 1936 },
+  15: { originalTitle: 'Nonviolent Communication: A Language of Life', publishYear: 1999 },
+  16: { originalTitle: 'Homo Deus: A Brief History of Tomorrow', publishYear: 2015 },
+  17: { originalTitle: "Sophie's World", publishYear: 1991 },
+  18: { originalTitle: 'Eat That Frog!', publishYear: 2001 },
+  19: { originalTitle: 'Why Nations Fail', publishYear: 2012 },
+  20: { originalTitle: 'Good to Great', publishYear: 2001 },
 };
 
 const toFaDigits = (value: number) => String(value).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 /**
- * The 10 existing books with complete original Dibacheh summaries.
+ * The 20 catalog books with complete original Dibacheh summaries.
  * Book/chapter IDs stay stable so local progress, favorites, notes and
  * highlights keep mapping to the same books after the content upgrade.
  */
@@ -485,4 +516,6 @@ export const categoryDescriptions: Record<string, string> = {
   'کسب‌وکار': 'کار بهتر، رهبری و تصمیم‌های مهم',
   'تاریخ': 'انسان، تمدن و داستان جامعه‌ها',
   'فلسفه': 'آزادی، رابطه و شناخت خود',
+  'مالی': 'پول، تصمیم‌های مالی و ساختن آینده',
+  'روابط و ارتباط': 'گفت‌وگوی بهتر، همدلی و رابطه سالم',
 };

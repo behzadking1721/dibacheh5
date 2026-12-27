@@ -15,6 +15,16 @@ const palettes: Record<number, [string, string, string]> = {
   8: ['#052e16', '#16a34a', '#bef264'],
   9: ['#431407', '#ea580c', '#fde68a'],
   10: ['#500724', '#db2777', '#fbcfe8'],
+  11: ['#042f2e', '#0f766e', '#5eead4'],
+  12: ['#052e16', '#15803d', '#fde68a'],
+  13: ['#451a03', '#b45309', '#fcd34d'],
+  14: ['#500724', '#be185d', '#fda4af'],
+  15: ['#083344', '#0891b2', '#a5f3fc'],
+  16: ['#2e1065', '#7c3aed', '#c4b5fd'],
+  17: ['#1e1b4b', '#4f46e5', '#fde68a'],
+  18: ['#1a2e05', '#65a30d', '#d9f99d'],
+  19: ['#450a0a', '#991b1b', '#fca5a5'],
+  20: ['#172554', '#1d4ed8', '#93c5fd'],
 };
 
 const Motif = ({ id, color }: { id: number; color: string }) => {
@@ -38,6 +48,26 @@ const Motif = ({ id, color }: { id: number; color: string }) => {
       return <><path d="M16 122C62 118 92 104 112 76c16-22 30-36 54-42" {...common} /><path d="M16 122h150" {...common} opacity=".5" /></>;
     case 9: // sunrise
       return <><path d="M34 112a56 56 0 0 1 112 0" {...common} /><path d="M90 34v18M42 52l12 12M138 52l-12 12M20 124h140" {...common} /></>;
+    case 11: // clear lens
+      return <><circle cx="82" cy="72" r="38" {...common} /><path d="M112 102l38 34M58 72h48M82 48v48" {...common} opacity=".75" /></>;
+    case 12: // growing coin / behavior curve
+      return <><circle cx="90" cy="78" r="42" {...common} /><path d="M58 104c22-4 34-18 42-38 6-15 14-24 28-30M90 48v60" {...common} opacity=".8" /></>;
+    case 13: // two houses / assets
+      return <><path d="M24 112V72l34-28 34 28v40M104 112V84l26-20 26 20v28M14 122h152" {...common} /></>;
+    case 14: // connected people
+      return <><circle cx="58" cy="62" r="20" {...common} /><circle cx="122" cy="62" r="20" {...common} /><path d="M78 62h24M34 122c8-26 40-26 48 0M98 122c8-26 40-26 48 0" {...common} /></>;
+    case 15: // dialogue bridge
+      return <><path d="M24 54h58v34H52l-18 18V54zM98 44h58v34h-30l18 18V44z" {...common} /></>;
+    case 16: // human + data orbit
+      return <><circle cx="90" cy="48" r="16" {...common} /><path d="M90 64v42M58 84h64M90 106l-24 28M90 106l24 28" {...common} /><ellipse cx="90" cy="82" rx="68" ry="24" {...common} opacity=".65" /></>;
+    case 17: // question / spiral
+      return <><path d="M90 126a48 48 0 1 1 48-48 36 36 0 1 0-36 36 24 24 0 1 1 24-24" {...common} /><circle cx="90" cy="78" r="6" fill={color} /></>;
+    case 18: // priority arrow / frog abstract
+      return <><circle cx="64" cy="58" r="18" {...common} /><circle cx="116" cy="58" r="18" {...common} /><path d="M38 116c20-34 84-34 104 0M58 104c18 12 46 12 64 0" {...common} /></>;
+    case 19: // institutions / columns
+      return <><path d="M28 48h124M42 48v64M72 48v64M108 48v64M138 48v64M24 122h132M90 24l62 24H28z" {...common} /></>;
+    case 20: // leap upward
+      return <><path d="M18 124h42V92h38V62h38V30h28M132 30h32v32" {...common} /></>;
     default: // two paths / freedom
       return <><path d="M90 126V72M90 72C70 52 48 48 26 58M90 72c20-20 42-24 64-14" {...common} /><circle cx="90" cy="48" r="12" fill={color} /></>;
   }
