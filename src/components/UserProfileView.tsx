@@ -9,6 +9,8 @@ import {
   Shield, Sun, Target, Trash2, Upload, Zap, Info, Lightbulb, MessageCircle,
 } from 'lucide-react';
 import { BookCover } from './BookCover';
+import { AccountSyncPanel } from './AccountSyncPanel';
+import type { AccountSync } from '../auth/useAccountSync';
 
 interface Props {
   stats: UserStats;
@@ -33,6 +35,7 @@ interface Props {
   onImportBackup: (text: string) => boolean;
   onResetData: () => void;
   onOpenInfo: (section: 'about' | 'contact' | 'suggest') => void;
+  accountSync: AccountSync;
 }
 
 const AVATARS = ['📚', '🦉', '🌿', '☕', '🚀', '🎧', '✨', '🐱'];
@@ -157,14 +160,16 @@ export const UserProfileView: React.FC<Props> = (props) => {
                   <h2 className="text-lg font-black">{profile.name}</h2>
                   <button onClick={() => { setEditedName(profile.name); setEditing(true); }} className="p-1.5 rounded-full text-neutral-400 hover:text-blue-500 hover:bg-neutral-100 dark:hover:bg-neutral-800" title="ویرایش پروفایل"><Edit2 className="w-3.5 h-3.5" /></button>
                 </div>
-                <p className={`text-xs mt-1 ${muted}`}>پروفایل محلی از {profile.joinedDate}؛ بدون حساب کاربری و بدون ایمیل</p>
-                <p className="text-xs mt-2 flex items-center justify-center sm:justify-start gap-1 text-emerald-600 dark:text-emerald-400 font-bold"><Shield className="w-3.5 h-3.5" /> اطلاعاتت فقط در همین مرورگر می‌ماند.</p>
+                <p className={`text-xs mt-1 ${muted}`}>پروفایل از {profile.joinedDate}{props.accountSync.session ? '؛ حساب وصل است' : '؛ فعلاً مهمان و بدون حساب'}</p>
+                <p className="text-xs mt-2 flex items-center justify-center sm:justify-start gap-1 text-emerald-600 dark:text-emerald-400 font-bold"><Shield className="w-3.5 h-3.5" /> {props.accountSync.session ? 'اطلاعاتت با حسابت همگام می‌شود.' : 'اطلاعاتت فعلاً در همین مرورگر می‌ماند.'}</p>
               </>
             )}
           </div>
         </div>
         {message && <p role="status" className="mt-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold p-3">{message}</p>}
       </section>
+
+      <AccountSyncPanel account={props.accountSync} card={card} onExportBackup={props.onExportBackup} />
 
       <section aria-label="آمار مطالعه" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         {[
@@ -284,7 +289,7 @@ export const UserProfileView: React.FC<Props> = (props) => {
 
       <section className={`p-4 rounded-3xl border shadow-xs space-y-3 ${card}`}>
         <h3 className="font-black flex items-center gap-2"><Shield className="w-4 h-4 text-emerald-500" /> حریم خصوصی و پشتیبان</h3>
-        <p className={`text-xs leading-6 ${muted}`}>پروفایل، کتابخانه، یادداشت‌ها و پیشرفتت روی سرور ذخیره نمی‌شود و فقط در همین مرورگر است. برای انتقال به مرورگر یا دستگاه دیگر، فایل پشتیبان بگیر و آنجا بازیابی کن.</p>
+        <p className={`text-xs leading-6 ${muted}`}>{props.accountSync.session ? 'اطلاعاتت در حساب دیباچه‌ات همگام می‌شود و فقط خودت به آن دسترسی داری. فایل پشتیبان هم برای اطمینان داری.' : 'تا وقتی حساب نساخته‌ای، اطلاعاتت فقط در همین مرورگر است. برای انتقال، حساب بساز یا فایل پشتیبان بگیر.'}</p>
         <div className="flex flex-wrap gap-2">
           <button onClick={props.onExportBackup} className="px-3 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center gap-1.5"><Download className="w-4 h-4" /> گرفتن پشتیبان</button>
           <button onClick={() => fileRef.current?.click()} className="px-3 py-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-xs font-bold flex items-center gap-1.5"><Upload className="w-4 h-4" /> بازیابی پشتیبان</button>
