@@ -10,6 +10,7 @@ import { BookCuratedSections } from './components/BookCuratedSections';
 import { ContinueReadingSection } from './components/ContinueReadingSection';
 import { BottomTabs } from './components/BottomTabs';
 import { BookCover } from './components/BookCover';
+import { CategoryMotif } from './components/CategoryMotif';
 const ChallengesModal = lazy(() => import('./components/ChallengesModal').then((m) => ({ default: m.ChallengesModal })));
 const NotesHighlightsView = lazy(() => import('./components/NotesHighlightsView').then((m) => ({ default: m.NotesHighlightsView })));
 const UserProfileView = lazy(() => import('./components/UserProfileView').then((m) => ({ default: m.UserProfileView })));
@@ -1024,29 +1025,32 @@ export default function App() {
 
 
             {currentTab === 'categories' && (
-              <main className="px-4 sm:px-6 py-5 pb-12">
-                <div className="mb-4">
-                  <h2 className="text-xl font-black">دسته‌بندی‌ها</h2>
-                  <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">امروز چی می‌خوای بخونی؟ یک موضوع را انتخاب کن.</p>
+              <main className="px-4 sm:px-6 py-4 pb-10">
+                <div className="mb-3">
+                  <h2 className="text-lg font-black sm:text-xl">دسته‌بندی‌ها</h2>
+                  <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">امروز چی می‌خوای بخونی؟ یک موضوع را انتخاب کن.</p>
                 </div>
-                <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                   {categories.map((category) => (
                     <button
                       key={category.name}
                       type="button"
                       onClick={() => { setSelectedCategory(category.name); setCurrentTab('home'); }}
-                      className={`rounded-3xl border p-4 text-right transition hover:shadow-md active:scale-[0.99] ${isDarkMode ? 'bg-neutral-800/90 border-neutral-700 hover:border-blue-500' : 'bg-white border-neutral-200 hover:border-blue-300'}`}
+                      className={`min-h-[6.25rem] rounded-2xl border p-3 text-right transition hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] ${isDarkMode ? 'bg-neutral-800/90 border-neutral-700 hover:border-blue-500' : 'bg-white border-neutral-200 hover:border-blue-300'}`}
                     >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="font-black">{category.name}</span>
-                        <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">{category.count} کتاب</span>
+                      <span className="flex items-start gap-2.5">
+                        <CategoryMotif name={category.name} />
+                        <span className="min-w-0 flex-1 pt-0.5">
+                          <span className="block truncate text-sm font-black leading-6">{category.name}</span>
+                          <span className="mt-0.5 inline-flex rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold leading-4 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">{category.count} کتاب</span>
+                        </span>
                       </span>
-                      <span className="mt-2 block text-[11px] leading-6 text-neutral-500 dark:text-neutral-400">{categoryDescriptions[category.name] || category.tags.slice(0, 3).join('، ')}</span>
+                      <span className="mt-2 block text-[11px] leading-5 text-neutral-500 dark:text-neutral-400 line-clamp-2">{categoryDescriptions[category.name] || category.tags.slice(0, 3).join('، ')}</span>
                     </button>
                   ))}
                 </div>
                 {tags.length > 0 && (
-                  <section aria-label="برچسب‌های موضوعی" className="mt-6">
+                  <section aria-label="برچسب‌های موضوعی" className="mt-5">
                     <h3 className="mb-2 text-sm font-black">برچسب‌های پرکاربرد</h3>
                     <div className="flex flex-wrap gap-1.5">
                       {tags.slice(0, 24).map((tag) => (
