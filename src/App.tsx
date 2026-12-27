@@ -14,6 +14,7 @@ const ChallengesModal = lazy(() => import('./components/ChallengesModal').then((
 const NotesHighlightsView = lazy(() => import('./components/NotesHighlightsView').then((m) => ({ default: m.NotesHighlightsView })));
 const UserProfileView = lazy(() => import('./components/UserProfileView').then((m) => ({ default: m.UserProfileView })));
 const AboutContactView = lazy(() => import('./components/AboutContactView').then((m) => ({ default: m.AboutContactView })));
+const AdminPanel = lazy(() => import('./components/AdminPanel').then((m) => ({ default: m.AdminPanel })));
 import type { InfoSection } from './components/AboutContactView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 const DailyReminderModal = lazy(() => import('./components/DailyReminderModal').then((m) => ({ default: m.DailyReminderModal })));
@@ -23,6 +24,7 @@ import { allTags, categoryOptions, localDateKey, mergeCatalog, normalizeFa, read
 import { parseBackup, type DibachehBackup } from './utils/libraryLogic';
 import { useAccountSync } from './auth/useAccountSync';
 import { applyBookStates, bookStatesFromBooks, type DibachehSyncSnapshot } from './auth/syncLogic';
+import { catalogConfig, checkAdminAccess, fetchDatabaseCatalog } from './admin/catalog';
 import { RotateCcw, BookOpen, HardDriveDownload, Sparkles, Info, Lightbulb, MessageCircle } from 'lucide-react';
 
 const Storage = {
@@ -47,12 +49,13 @@ const SAMPLE_HIGHLIGHT_IDS = new Set(['hl-1', 'hl-2']);
 const SAMPLE_NOTE_IDS = new Set(['nt-1']);
 
 const initialUrlState = () => {
-  if (typeof window === 'undefined') return { q: '', category: 'همه', tag: '', sort: 'relevance' as SortOption, page: 'about' as InfoSection };
+  if (typeof window === 'undefined') return { q: '', category: 'همه', tag: '', sort: 'relevance' as SortOption, page: 'about' as InfoSection, admin: false };
   const params = new URLSearchParams(window.location.search);
   const sort = params.get('sort');
   const page = params.get('page');
   return {
     page: (page === 'contact' || page === 'suggest' ? page : 'about') as InfoSection,
+    admin: page === 'admin',
     q: params.get('q') || '',
     category: params.get('category') || 'همه',
     tag: params.get('tag') || '',
@@ -93,7 +96,7 @@ export default function App() {
     return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
   });
 
-  const [currentTab, setCurrentTab] = useState<TabType>(() => new URLSearchParams(window.location.search).has('page') ? 'about' : 'home');
+  const [currentTab, setCurrentTab] = useState<TabType>(() => urlState.admin ? 'admin' : new URLSearchParams(window.location.search).has('page') ? 'about' : 'home');
   const [infoSection, setInfoSection] = useState<InfoSection>(urlState.page);
   const [sortBy, setSortBy] = useState<SortOption>(urlState.sort);
   const [maxReadMinutes, setMaxReadMinutes] = useState(0);
@@ -130,6 +133,9 @@ export default function App() {
   });
   const [showReminderModal, setShowReminderModal] = useState(false);
   const [profileVersion, setProfileVersion] = useState(0);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const catalogRef = useRef<Book[]>(initialBooks);
+  const catalogSourceRef = useRef<'fallback' | 'database'>('fallback');
   const [reminderToastVisible, setReminderToastVisible] = useState(false);
   const [reminderTargetBook, setReminderTargetBook] = useState<Book | null>(null);
 
@@ -238,7 +244,7 @@ export default function App() {
     readerFontSize: (Storage.getItem('reader_font_size') as DibachehSyncSnapshot['readerFontSize']) || 'base',
   }), [books, userStats, notes, highlights, recentSearches, reminderSettings, isDarkMode]);
   const applySyncSnapshot = useCallback((snapshot: DibachehSyncSnapshot) => {
-    const mergedBooks = applyBookStates(mergeCatalog(initialBooks, booksRef.current), snapshot.bookStates);
+    const mergedBooks = applyBookStates(mergeCatalog(catalogRef.current, booksRef.current, catalogSourceRef.current !== 'database'), snapshot.bookStates);
     setBooks(mergedBooks); Storage.setItem('books', JSON.stringify(mergedBooks));
     setUserStats({ ...initialUserStats, ...snapshot.stats });
     setNotes(snapshot.notes); Storage.setItem('notes', JSON.stringify(snapshot.notes));
@@ -254,6 +260,43 @@ export default function App() {
     getSnapshot: getSyncSnapshot, applySnapshot: applySyncSnapshot,
     dataVersion: JSON.stringify([bookStatesFromBooks(books), userStats, notes, highlights, recentSearches, reminderSettings, isDarkMode, profileVersion]),
   });
+  const refreshCatalog = useCallback(async () => {
+    const config = catalogConfig();
+    if (!config) return;
+    try {
+      const result = await fetchDatabaseCatalog(config, accountSync.session);
+      if (!result.initialized) return;
+      catalogRef.current = result.books;
+      catalogSourceRef.current = 'database';
+      setBooks((current) => {
+        const merged = mergeCatalog(result.books, current, false);
+        Storage.setItem('books', JSON.stringify(merged));
+        return merged;
+      });
+    } catch {
+      // Database catalog is optional until activation; GitHub fallback stays live.
+    }
+  }, [accountSync.session]);
+
+  useEffect(() => {
+    void refreshCatalog();
+  }, [refreshCatalog]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const config = catalogConfig();
+    if (!config || !accountSync.session) {
+      setIsAdmin(false);
+      return;
+    }
+    void accountSync.getFreshSession()
+      .then((session) => checkAdminAccess(config, session))
+      .then((result) => { if (!cancelled) setIsAdmin(result.access === 'admin'); })
+      .catch(() => { if (!cancelled) setIsAdmin(false); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountSync.session?.user.id]);
+
   useEffect(() => {
     const checkHash = () => {
       const match = window.location.hash.match(/^#book-(\d+)$/);
@@ -648,7 +691,7 @@ export default function App() {
   };
 
   const resetLocalData = () => {
-    persistBooks(mergeCatalog(initialBooks, null));
+    persistBooks(mergeCatalog(catalogRef.current, null, catalogSourceRef.current !== 'database'));
     persistStats(initialUserStats);
     persistHighlights([]);
     persistNotes([]);
@@ -697,7 +740,7 @@ export default function App() {
   const handleImportBackup = (text: string): boolean => {
     const backup = parseBackup(text);
     if (!backup) return false;
-    persistBooks(mergeCatalog(initialBooks, backup.books));
+    persistBooks(mergeCatalog(catalogRef.current, backup.books, catalogSourceRef.current !== 'database'));
     persistStats({ ...initialUserStats, ...backup.stats });
     persistNotes(backup.notes);
     persistHighlights(backup.highlights);
@@ -739,6 +782,7 @@ export default function App() {
     if (selectedTag) params.set('tag', selectedTag);
     if (sortBy !== 'relevance') params.set('sort', sortBy);
     if (currentTab === 'about') params.set('page', infoSection);
+    if (currentTab === 'admin') params.set('page', 'admin');
     const query = params.toString();
     const next = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
     if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
@@ -753,7 +797,9 @@ export default function App() {
       setSelectedCategory(state.category);
       setSelectedTag(state.tag);
       setSortBy(state.sort);
-      if (new URLSearchParams(window.location.search).has('page')) {
+      if (state.admin) {
+        setCurrentTab('admin');
+      } else if (new URLSearchParams(window.location.search).has('page')) {
         setInfoSection(state.page);
         setCurrentTab('about');
       }
@@ -763,7 +809,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const pageMeta = currentTab === 'about'
+    const pageMeta = currentTab === 'admin'
+      ? { title: 'مدیریت کتاب‌ها | دیباچه', description: 'پنل خصوصی مدیریت کتاب‌های دیباچه.' }
+      : currentTab === 'about'
       ? infoSection === 'suggest'
         ? { title: 'پیشنهاد کتاب | دیباچه', description: 'کتابی را برای افزودن به دیباچه پیشنهاد بده و پیامت را با کپی، تلگرام یا GitHub بفرست.' }
         : infoSection === 'contact'
@@ -833,10 +881,11 @@ export default function App() {
           onTogglePhoneFrame={() => setIsPhoneFrame(!isPhoneFrame)}
           onOpenDailyReminder={() => setShowReminderModal(true)}
           reminderEnabled={reminderSettings.enabled}
+          showAdmin={isAdmin || currentTab === 'admin'}
         />
 
         {/* Gamification & Daily Goal Bar (Shown on Home and reading tabs) */}
-        {currentTab !== 'profile' && currentTab !== 'about' && (userStats.xpPoints > 0 || userStats.streakDays > 0 || userStats.todayMinutesRead > 0) && (
+        {currentTab !== 'profile' && currentTab !== 'about' && currentTab !== 'admin' && (userStats.xpPoints > 0 || userStats.streakDays > 0 || userStats.todayMinutesRead > 0) && (
           <div className="pt-3">
             <GamificationBanner
               stats={userStats}
@@ -847,7 +896,16 @@ export default function App() {
         )}
 
         {/* Render Views Based on Tab */}
-        {currentTab === 'profile' ? (
+        {currentTab === 'admin' ? (
+          <AdminPanel
+            account={accountSync}
+            fallbackBooks={initialBooks}
+            isDarkMode={isDarkMode}
+            onGoProfile={() => setCurrentTab('profile')}
+            onGoHome={() => setCurrentTab('home')}
+            onCatalogChanged={refreshCatalog}
+          />
+        ) : currentTab === 'profile' ? (
           <UserProfileView
             key={profileVersion}
             stats={userStats}

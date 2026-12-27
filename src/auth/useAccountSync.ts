@@ -20,6 +20,7 @@ export interface AccountSync {
   signOut: () => Promise<void>;
   syncNow: () => Promise<void>;
   deleteCloudData: () => Promise<void>;
+  getFreshSession: () => Promise<AuthSession>;
 }
 
 interface Options {
@@ -133,6 +134,10 @@ export const useAccountSync = ({ getSnapshot, applySnapshot, dataVersion }: Opti
       setStatus('guest'); setMessage('از حساب بیرون آمدی؛ اطلاعاتت در همین مرورگر می‌ماند.');
     },
     syncNow: () => runSync(),
+    getFreshSession: async () => {
+      if (!config || !sessionRef.current) throw new Error('برای این کار اول وارد حساب شو.');
+      return ensureFresh(sessionRef.current);
+    },
     deleteCloudData: async () => {
       if (!config || !sessionRef.current) return;
       const active = await ensureFresh(sessionRef.current);

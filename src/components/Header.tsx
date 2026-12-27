@@ -1,5 +1,5 @@
 import React from 'react';
-import { Moon, Sun, Smartphone, Monitor, User, BookOpen, Bell, Info } from 'lucide-react';
+import { Moon, Sun, Smartphone, Monitor, User, BookOpen, Bell, Info, Shield } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 import { TabType } from '../types';
 
@@ -12,6 +12,7 @@ interface HeaderProps {
   onTogglePhoneFrame: () => void;
   onOpenDailyReminder: () => void;
   reminderEnabled?: boolean;
+  showAdmin?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -23,6 +24,7 @@ export const Header: React.FC<HeaderProps> = ({
   onTogglePhoneFrame,
   onOpenDailyReminder,
   reminderEnabled = false,
+  showAdmin = false,
 }) => {
   return (
     <header className="bg-blue-600 text-white shadow-md relative z-10 transition-colors duration-200">
@@ -80,6 +82,22 @@ export const Header: React.FC<HeaderProps> = ({
               <Info className="w-4 h-4" />
               <span className="hidden md:inline">درباره و تماس</span>
             </button>
+
+            {showAdmin && (
+              <button
+                id="header-admin-btn"
+                onClick={() => onChangeTab(currentTab === 'admin' ? 'home' : 'admin')}
+                className={`p-1.5 rounded-full transition-all flex items-center gap-1 text-xs font-bold ${
+                  currentTab === 'admin'
+                    ? 'bg-white text-blue-600 shadow-xs'
+                    : 'bg-white/10 hover:bg-white/20 text-white'
+                }`}
+                title="پنل مدیریت کتاب‌ها"
+              >
+                <Shield className="w-4 h-4" />
+                <span className="hidden sm:inline">مدیریت</span>
+              </button>
+            )}
 
             {/* Daily Reminder Button */}
             <button

@@ -175,7 +175,7 @@ export const readMinutes = (book: Book): number => {
  * existing users get new/updated books, while their personal flags,
  * progress and reviews are preserved from local storage.
  */
-export const mergeCatalog = (catalog: Book[], saved: unknown): Book[] => {
+export const mergeCatalog = (catalog: Book[], saved: unknown, includeExtras = true): Book[] => {
   const savedBooks = Array.isArray(saved) ? (saved as Book[]) : [];
   const savedById = new Map(savedBooks.filter((b) => b && typeof b.id === 'number').map((b) => [b.id, b]));
   const merged = catalog.map((book) => {
@@ -201,9 +201,9 @@ export const mergeCatalog = (catalog: Book[], saved: unknown): Book[] => {
     };
   });
   const catalogIds = new Set(catalog.map((b) => b.id));
-  const extras = savedBooks.filter(
+  const extras = includeExtras ? savedBooks.filter(
     (b) => b && typeof b.id === 'number' && !catalogIds.has(b.id) && typeof b.title === 'string',
-  );
+  ) : [];
   return [...merged, ...extras.map((b) => ({ ...b, isPurchased: true, price: 0 }))];
 };
 
