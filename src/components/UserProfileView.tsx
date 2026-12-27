@@ -56,10 +56,10 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
       // ignore
     }
     return {
-      name: 'کاربر همراه خلاصه کده',
-      email: 'user@example.com',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-      joinedDate: 'اردیبهشت ۱۴۰۳',
+      name: 'کتاب‌خوان دیباچه',
+      email: '',
+      avatar: '/icon.svg',
+      joinedDate: 'این مرورگر',
       membershipType: 'free',
       notificationsEnabled: true,
       offlineSyncEnabled: true,
@@ -79,7 +79,7 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
     const updated: UserProfile = {
       ...profile,
       name: editedName.trim() || profile.name,
-      email: editedEmail.trim() || profile.email,
+      email: editedEmail.trim(),
     };
     setProfile(updated);
     localStorage.setItem('user_profile', JSON.stringify(updated));
@@ -176,12 +176,12 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 text-xs text-neutral-500 dark:text-neutral-400">
                   <span className="flex items-center gap-1">
                     <Mail className="w-3.5 h-3.5" />
-                    <span>{profile.email}</span>
+                    <span>{profile.email || 'پروفایل محلی؛ بدون حساب کاربری'}</span>
                   </span>
                   <span>•</span>
                   <span className="flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5" />
-                    <span>عضویت از {profile.joinedDate}</span>
+                    <span>ذخیره‌شده در {profile.joinedDate}</span>
                   </span>
                 </div>
               </>
@@ -191,7 +191,7 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
           {/* Membership Tag */}
           <div className="shrink-0 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold border border-emerald-300 dark:border-emerald-800 flex items-center gap-1">
             <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>حساب کاربری فعال (۱۰۰٪ رایگان)</span>
+            <span>نسخه رایگان؛ اطلاعات فقط در این مرورگر</span>
           </div>
         </div>
       </div>
