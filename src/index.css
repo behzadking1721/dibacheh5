@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Dark mode follows the in-app toggle (.dark on <html>), not the OS. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   body {
     font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;

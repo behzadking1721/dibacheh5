@@ -86,19 +86,6 @@ export interface UserProfile {
   offlineSyncEnabled: boolean;
 }
 
-export interface AdItem {
-  id: string;
-  title: string;
-  description: string;
-  ctaText: string;
-  ctaLink: string;
-  sponsorName: string;
-  badge: string;
-  imageUrl?: string;
-  bgColor?: string;
-  active: boolean;
-}
-
 export interface DailyReminderSettings {
   enabled: boolean;
   time: string; // "HH:MM" in 24h format, e.g. "20:30"
@@ -123,6 +110,6 @@ export interface AchievementBadge {
   unlockedAt?: string;
 }
 
-export type TabType = 'home' | 'wantToRead' | 'favorites' | 'read' | 'notes' | 'offline' | 'profile' | 'admin';
+export type TabType = 'home' | 'wantToRead' | 'favorites' | 'read' | 'notes' | 'offline' | 'profile';
 export type SortOption = 'title' | 'rating' | 'year' | 'popular';
 export type ReaderTheme = 'light' | 'yellow' | 'sepia' | 'dark' | 'amoled';

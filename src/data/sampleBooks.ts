@@ -1,14 +1,14 @@
 import { Book, UserStats, BookReview } from '../types';
 
 export const initialUserStats: UserStats = {
-  streakDays: 4,
-  lastReadDate: new Date().toISOString().split('T')[0],
+  streakDays: 0,
+  lastReadDate: '',
   dailyGoalMinutes: 15,
-  todayMinutesRead: 8,
+  todayMinutesRead: 0,
   monthlyChallengeGoal: 4,
-  completedBooksThisMonth: 2,
-  xpPoints: 340,
-  level: 3,
+  completedBooksThisMonth: 0,
+  xpPoints: 0,
+  level: 1,
 };
 
 export const sampleReviews: Record<number, BookReview[]> = {
