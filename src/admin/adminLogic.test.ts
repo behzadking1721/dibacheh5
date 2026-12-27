@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  adminActivationSql,
   bookToDraft,
   dbBookToBook,
   draftToPreviewBook,
@@ -72,6 +73,14 @@ describe('admin book logic', () => {
     expect(payload.p_book.id).toBe(12);
     expect(payload.p_book.status).toBe('published');
     expect(payload.p_chapters).toHaveLength(6);
+  });
+
+  test('admin activation SQL is prefilled for the signed-in account', () => {
+    const sql = adminActivationSql({ id: '11111111-2222-3333-4444-555555555555', email: " BehzadMi63@Gmail.com " });
+    expect(sql).toContain("where id = '11111111-2222-3333-4444-555555555555'::uuid");
+    expect(sql).toContain("lower(email) = lower('behzadmi63@gmail.com')");
+    expect(sql).toContain('returning user_id, email;');
+    expect(sql).not.toContain('YOUR-EMAIL');
   });
 
   test('fallback import only selects missing stable IDs', () => {

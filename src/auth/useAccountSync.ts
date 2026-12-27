@@ -22,6 +22,7 @@ export interface AccountSync {
   syncNow: () => Promise<void>;
   deleteCloudData: () => Promise<void>;
   getFreshSession: () => Promise<AuthSession>;
+  refreshAccountSession: () => Promise<AuthSession>;
 }
 
 interface Options {
@@ -183,6 +184,24 @@ export const useAccountSync = ({ getSnapshot, applySnapshot }: Options): Account
       if (!config || !sessionRef.current) throw new Error('برای این کار اول وارد حساب شو.');
       try {
         return await ensureFresh(sessionRef.current);
+      } catch (error) {
+        if (isAuthError(error)) {
+          clearInvalidSession('نشست قبلی معتبر نبود و پاک شد؛ دوباره با ایمیلت وارد شو.');
+        }
+        throw error;
+      }
+    },
+    // Used by admin recheck: rotate/validate the session against the server
+    // instead of trusting the copy already held by this browser tab.
+    refreshAccountSession: async () => {
+      if (!config || !sessionRef.current) throw new Error('برای بررسی مدیریت اول وارد حساب شو.');
+      try {
+        const refreshed = await refreshSession(config, sessionRef.current);
+        const validated = await validateSession(config, refreshed);
+        validatedTokenRef.current = validated.accessToken;
+        saveSession(validated); setSession(validated); sessionRef.current = validated;
+        setStatus('manual');
+        return validated;
       } catch (error) {
         if (isAuthError(error)) {
           clearInvalidSession('نشست قبلی معتبر نبود و پاک شد؛ دوباره با ایمیلت وارد شو.');

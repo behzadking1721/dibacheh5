@@ -6,6 +6,7 @@ import {
 import type { AccountSync } from '../auth/useAccountSync';
 import type { Book } from '../types';
 import {
+  adminActivationSql,
   bookToDraft,
   draftToPreviewBook,
   emptyDraft,
@@ -21,10 +22,13 @@ import {
   checkAdminAccess,
   deleteAdminBook,
   fetchAdminBooks,
+  fetchCatalogDiagnostics,
   importFallbackBooks,
   saveAdminBook,
+  supabaseProjectRef,
   uploadBookCover,
   type AdminAccess,
+  type CatalogDiagnostics,
 } from '../admin/catalog';
 import { BookCover } from './BookCover';
 
@@ -41,11 +45,6 @@ const inputClass = 'mt-1 w-full rounded-xl border border-neutral-300 dark:border
 const labelClass = 'block text-xs font-black text-neutral-600 dark:text-neutral-300';
 const cardClass = 'rounded-3xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 shadow-xs';
 
-const seedSql = `insert into public.admin_users (user_id, email)
-select id, email
-from auth.users
-where lower(email) = lower('YOUR-EMAIL@example.com')
-on conflict (user_id) do update set email = excluded.email;`;
 
 export const AdminPanel: React.FC<Props> = ({
   account,
@@ -58,6 +57,9 @@ export const AdminPanel: React.FC<Props> = ({
   const config = useMemo(() => catalogConfig(), []);
   const [access, setAccess] = useState<AdminAccess>(config ? 'guest' : 'disabled');
   const [accessMessage, setAccessMessage] = useState('');
+  const [diagnostics, setDiagnostics] = useState<CatalogDiagnostics | null>(null);
+  const [checkedAt, setCheckedAt] = useState('');
+  const [checkedEmail, setCheckedEmail] = useState('');
   const [books, setBooks] = useState<AdminBook[]>([]);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -97,31 +99,53 @@ export const AdminPanel: React.FC<Props> = ({
     }
   }, [account, config]);
 
-  const refreshAccess = useCallback(async () => {
+  const refreshAccess = useCallback(async (forceSessionRefresh = false) => {
     if (!config) {
       setAccess('disabled');
+      setCheckedAt(new Date().toLocaleTimeString('fa-IR'));
       return;
     }
     if (!account.session) {
       setAccess('guest');
       setBooks([]);
+      setCheckedEmail('');
+      setCheckedAt(new Date().toLocaleTimeString('fa-IR'));
+      try {
+        setDiagnostics(await fetchCatalogDiagnostics(config, null));
+      } catch {
+        setDiagnostics(null);
+      }
       return;
     }
     setLoading(true);
+    setError('');
     try {
-      const session = await account.getFreshSession();
-      const result = await checkAdminAccess(config, session);
+      const session = forceSessionRefresh
+        ? await account.refreshAccountSession()
+        : await account.getFreshSession();
+      setCheckedEmail(session.user.email || '');
+      const [result, catalogState] = await Promise.all([
+        checkAdminAccess(config, session),
+        fetchCatalogDiagnostics(config, session).catch(() => null),
+      ]);
       if (!mountedRef.current) return;
+      setDiagnostics(catalogState);
+      setCheckedAt(new Date().toLocaleTimeString('fa-IR'));
       setAccess(result.access);
       setAccessMessage(result.message || '');
       if (result.access === 'admin') {
         const rows = await fetchAdminBooks(config, session);
         if (mountedRef.current) setBooks(rows);
+        if (forceSessionRefresh) setMessage('دسترسی مدیریت تأیید شد؛ حالا دکمه واردات کتاب‌ها را بزن.');
       } else {
         setBooks([]);
+        if (forceSessionRefresh && result.access === 'denied') {
+          setMessage('دوباره بررسی شد: این حساب هنوز در جدول مدیرها نیست. اگر SQL یک ردیف برگردانده، پروژه Supabase یا ایمیل واردشده با این صفحه یکی نیست.');
+        }
       }
     } catch (err) {
       if (!mountedRef.current) return;
+      setCheckedAt(new Date().toLocaleTimeString('fa-IR'));
       setAccess('error');
       setAccessMessage(err instanceof Error ? err.message : 'بررسی دسترسی مدیریت انجام نشد.');
     } finally {
@@ -268,14 +292,33 @@ export const AdminPanel: React.FC<Props> = ({
     }
   };
 
+  const projectRef = supabaseProjectRef(config);
+  const currentEmail = checkedEmail || account.session?.user.email || '';
+  const seedSql = account.session ? adminActivationSql(account.session.user) : '';
+
   const copySeed = async () => {
+    if (!seedSql) return;
     try {
       await navigator.clipboard.writeText(seedSql);
-      setMessage('دستور تعیین مدیر کپی شد؛ فقط ایمیل نمونه را با ایمیل حساب خودت عوض کن.');
+      setMessage(`دستور آماده برای ${currentEmail || 'حساب فعلی'} کپی شد؛ هیچ ایمیلی را لازم نیست عوض کنی.`);
     } catch {
       setError('کپی خودکار نشد؛ متن دستور را دستی انتخاب و کپی کن.');
     }
   };
+
+  const diagnosticsCard = (
+    <div className="mt-3 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800/60 p-3 text-xs leading-6">
+      <p className="font-black">مشخصات همین صفحه</p>
+      <dl className="mt-1 space-y-1 text-neutral-600 dark:text-neutral-300">
+        <div className="flex flex-wrap gap-x-2"><dt className="font-bold">ایمیل واردشده:</dt><dd dir="ltr" className="font-mono">{currentEmail || 'وارد نشده‌ای'}</dd></div>
+        <div className="flex flex-wrap gap-x-2"><dt className="font-bold">پروژه Supabase سایت:</dt><dd dir="ltr" className="font-mono">{projectRef || 'تنظیم نشده'}</dd></div>
+        <div className="flex flex-wrap gap-x-2"><dt className="font-bold">وضعیت دیتابیس:</dt><dd>{diagnostics
+          ? `${diagnostics.publishedBooks} کتاب منتشرشده، ${diagnostics.chapters} بخش، کاتالوگ ${diagnostics.initialized ? 'فعال' : 'هنوز فعال نشده'}`
+          : 'خوانده نشد'}</dd></div>
+        {checkedAt && <div className="flex flex-wrap gap-x-2"><dt className="font-bold">آخرین بررسی:</dt><dd>{checkedAt}</dd></div>}
+      </dl>
+    </div>
+  );
 
   if (access !== 'admin') {
     return (
@@ -287,9 +330,13 @@ export const AdminPanel: React.FC<Props> = ({
           ) : access === 'guest' ? (
             <>
               <p className="mt-2 text-sm leading-7 text-neutral-500 dark:text-neutral-400">
-                برای مدیریت کتاب‌ها اول با حساب مدیر وارد شو. کاربران عادی به این بخش دسترسی ندارند.
+                اول با همان ایمیلی که می‌خواهی مدیر شود وارد شو. دستور SQL آماده بعد از ورود، با ایمیل و شناسه همین حساب ساخته می‌شود؛ قبل از ورود چیزی برای اجرا نیست.
               </p>
-              <button onClick={onGoProfile} className="mt-3 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white">رفتن به ورود و پروفایل</button>
+              {diagnosticsCard}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button onClick={onGoProfile} className="rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white">رفتن به ورود و پروفایل</button>
+                <button onClick={() => void refreshAccess(true)} className="rounded-xl bg-neutral-100 dark:bg-neutral-800 px-4 py-2.5 text-xs font-bold flex items-center gap-1.5"><RefreshCw className="w-4 h-4" /> بررسی دوباره</button>
+              </div>
             </>
           ) : access === 'pending' || access === 'denied' ? (
             <div className="mt-3 space-y-3 text-sm leading-7">
@@ -298,22 +345,39 @@ export const AdminPanel: React.FC<Props> = ({
                   ? 'کد پنل آماده و منتشر شده، ولی فعال‌سازی دیتابیس هنوز کامل نیست.'
                   : 'حساب فعلی هنوز مدیر دیباچه نیست.'}
               </p>
-              <ol className="list-decimal pr-5 space-y-1 text-neutral-600 dark:text-neutral-300">
-                <li>در پروژه جداگانه Supabase دیباچه، فایل <code dir="ltr" className="text-xs">supabase/migrations/20261227193800_dibacheh_admin_books.sql</code> را در SQL Editor اجرا کن.</li>
-                <li>بعد دستور زیر را اجرا کن و ایمیل نمونه را با ایمیل حساب مدیر عوض کن.</li>
-                <li>به همین صفحه برگرد و «بررسی دوباره» را بزن؛ بعد دکمه واردات ۲۰ کتاب را بزن.</li>
-              </ol>
+              {diagnosticsCard}
+              {access === 'pending' ? (
+                <ol className="list-decimal pr-5 space-y-1 text-neutral-600 dark:text-neutral-300">
+                  <li>در Supabase پروژه‌ای را باز کن که شناسه‌اش دقیقاً <code dir="ltr" className="text-xs font-mono">{projectRef}</code> است.</li>
+                  <li>در SQL Editor فایل <code dir="ltr" className="text-xs">supabase/migrations/20261227193800_dibacheh_admin_books.sql</code> را اجرا کن.</li>
+                  <li>بعد دستور آماده زیر را اجرا کن؛ ایمیل و شناسه حسابت داخلش هست و چیزی را عوض نکن.</li>
+                  <li>نتیجه درست باید <b>۱ ردیف</b> با ایمیل <span dir="ltr" className="font-mono">{currentEmail}</span> برگرداند.</li>
+                </ol>
+              ) : (
+                <ol className="list-decimal pr-5 space-y-1 text-neutral-600 dark:text-neutral-300">
+                  <li>جدول‌های مدیریت ساخته شده‌اند؛ فایل migration را دوباره اجرا نکن.</li>
+                  <li>در Supabase پروژه‌ای را باز کن که شناسه‌اش دقیقاً <code dir="ltr" className="text-xs font-mono">{projectRef}</code> است.</li>
+                  <li>دستور آماده زیر را در SQL Editor اجرا کن؛ ایمیل و شناسه حسابت داخلش هست و چیزی را عوض نکن.</li>
+                  <li>نتیجه درست باید <b>۱ ردیف</b> با ایمیل <span dir="ltr" className="font-mono">{currentEmail}</span> برگرداند. اگر <b>۰ ردیف</b> شد، SQL در پروژه اشتباه اجرا شده یا این حساب در آن پروژه وجود ندارد.</li>
+                  <li>برگرد و «بررسی دوباره» را بزن؛ نشستت از سرور تازه می‌شود و اگر مدیر شده باشی، دکمه واردات ۲۰ کتاب را می‌بینی.</li>
+                </ol>
+              )}
               <pre dir="ltr" className="overflow-x-auto rounded-2xl bg-neutral-950 p-3 text-left text-[11px] leading-5 text-neutral-100">{seedSql}</pre>
               <div className="flex flex-wrap gap-2">
-                <button onClick={() => void copySeed()} className="rounded-xl bg-neutral-100 dark:bg-neutral-800 px-3 py-2.5 text-xs font-bold flex items-center gap-1.5"><Copy className="w-4 h-4" /> کپی دستور مدیر</button>
-                <button onClick={() => void refreshAccess()} className="rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-bold text-white flex items-center gap-1.5"><RefreshCw className="w-4 h-4" /> بررسی دوباره</button>
+                <button onClick={() => void copySeed()} className="rounded-xl bg-neutral-100 dark:bg-neutral-800 px-3 py-2.5 text-xs font-bold flex items-center gap-1.5"><Copy className="w-4 h-4" /> کپی دستور آماده</button>
+                <button onClick={() => void refreshAccess(true)} disabled={loading} className="rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-bold text-white flex items-center gap-1.5 disabled:opacity-50"><RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> بررسی دوباره</button>
+                <button onClick={onGoProfile} className="rounded-xl bg-neutral-100 dark:bg-neutral-800 px-3 py-2.5 text-xs font-bold">تغییر حساب</button>
               </div>
               <p className="text-xs text-neutral-400">تا قبل از فعال‌سازی، سایت مثل قبل با ۲۰ کتاب GitHub کار می‌کند و چیزی خراب نمی‌شود.</p>
             </div>
           ) : (
             <>
               <p className="mt-2 text-sm leading-7 text-red-600">{accessMessage || 'پنل مدیریت در دسترس نیست.'}</p>
-              <button onClick={() => void refreshAccess()} className="mt-3 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white">تلاش دوباره</button>
+              {diagnosticsCard}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button onClick={() => void refreshAccess(true)} className="rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white">بررسی دوباره</button>
+                <button onClick={onGoProfile} className="rounded-xl bg-neutral-100 dark:bg-neutral-800 px-4 py-2.5 text-xs font-bold">رفتن به پروفایل</button>
+              </div>
             </>
           )}
           {message && <p role="status" className="mt-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 p-3 text-xs font-bold text-emerald-700 dark:text-emerald-300">{message}</p>}

@@ -316,3 +316,25 @@ export const missingImportBooks = (fallback: Book[], existingIds: Iterable<numbe
   const existing = new Set(existingIds);
   return fallback.filter((book) => !existing.has(book.id));
 };
+
+
+const sqlLiteral = (value: string): string => `'${value.replace(/'/g, "''")}'`;
+
+/**
+ * Exact one-time admin seed for the account that is already signed in.
+ * Matching by user_id (not only email) removes the old YOUR-EMAIL step and
+ * makes a zero-row result diagnostic: the SQL was run in another project,
+ * or this auth user does not exist there.
+ */
+export const adminActivationSql = (user: { id: string; email?: string }): string => {
+  const email = (user.email || '').trim().toLowerCase();
+  return [
+    'insert into public.admin_users (user_id, email)',
+    'select id, email',
+    'from auth.users',
+    `where id = ${sqlLiteral(user.id)}::uuid`,
+    ...(email ? [`  and lower(email) = lower(${sqlLiteral(email)})`] : []),
+    'on conflict (user_id) do update set email = excluded.email',
+    'returning user_id, email;',
+  ].join('\n');
+};
