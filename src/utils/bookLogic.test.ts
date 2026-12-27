@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { allTags, categoryOptions, localDateKey, matchesSearch, mergeCatalog, normalizeFa, readMinutes, safeParse, searchBooks, searchSuggestions } from './bookLogic';
 import type { Book } from '../types';
+import { filterLibraryBooks, libraryBooks, parseBackup, readingStats } from './libraryLogic';
 
 const book = (over: Partial<Book>): Book => ({
   id: 1, title: 'عادات اتمی', author: 'جیمز کلیر', cover: '', category: 'روان‌شناسی',
@@ -71,5 +72,29 @@ describe('helpers', () => {
   test('safeParse tolerates corruption', () => {
     expect(safeParse('{bad', [])).toEqual([]);
     expect(safeParse('true', false)).toBe(true);
+  });
+});
+
+
+describe('library and backup', () => {
+  const books = [
+    book({ progress: 0.5, isFavorite: true }),
+    book({ id: 2, title: 'کار عمیق', author: 'کال نیوپورت', isWantToRead: true, isDownloaded: true, readTime: '۱۰ دقیقه' }),
+    book({ id: 3, title: 'قدرت الان', author: 'اکهارت تول', isRead: true, progress: 1 }),
+  ];
+  test('library tabs and Persian search/sort use real personal state', () => {
+    expect(libraryBooks(books, 'continue').map((b) => b.id)).toEqual([1]);
+    expect(libraryBooks(books, 'offline').map((b) => b.id)).toEqual([2]);
+    expect(filterLibraryBooks(books, 'كلير', 'title').map((b) => b.id)).toEqual([1]);
+    expect(filterLibraryBooks(books, '', 'shortest')[0].id).toBe(2);
+    expect(readingStats(books, [], []).read).toBe(1);
+  });
+  test('backup validation rejects foreign/corrupt files and sanitizes settings', () => {
+    expect(parseBackup('{bad')).toBeNull();
+    expect(parseBackup(JSON.stringify({ app: 'other', version: 1 }))).toBeNull();
+    const parsed = parseBackup(JSON.stringify({ app: 'dibacheh', version: 1, books, notes: [], highlights: [], stats: {}, readerTheme: 'bad', readerFontSize: 'huge' }));
+    expect(parsed?.books).toHaveLength(3);
+    expect(parsed?.readerTheme).toBe('light');
+    expect(parsed?.readerFontSize).toBe('base');
   });
 });

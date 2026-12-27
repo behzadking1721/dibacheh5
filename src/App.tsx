@@ -18,6 +18,7 @@ const DailyReminderModal = lazy(() => import('./components/DailyReminderModal').
 import { ReminderToast } from './components/ReminderToast';
 import { playReminderChime, triggerBrowserNotification } from './utils/notificationSound';
 import { allTags, categoryOptions, localDateKey, mergeCatalog, normalizeFa, readMinutes, safeParse, searchBooks, searchSuggestions, type SearchSuggestion } from './utils/bookLogic';
+import { parseBackup, type DibachehBackup } from './utils/libraryLogic';
 import { RotateCcw, BookOpen, HardDriveDownload, Sparkles } from 'lucide-react';
 
 const Storage = {
@@ -121,6 +122,7 @@ export default function App() {
     };
   });
   const [showReminderModal, setShowReminderModal] = useState(false);
+  const [profileVersion, setProfileVersion] = useState(0);
   const [reminderToastVisible, setReminderToastVisible] = useState(false);
   const [reminderTargetBook, setReminderTargetBook] = useState<Book | null>(null);
 
@@ -613,22 +615,66 @@ export default function App() {
     setYearTo(new Date().getFullYear());
   };
 
-  // Reset local data
+  const resetLocalData = () => {
+    persistBooks(mergeCatalog(initialBooks, null));
+    persistStats(initialUserStats);
+    persistHighlights([]);
+    persistNotes([]);
+    setRecentSearches([]);
+    Storage.setItem('recentSearches', JSON.stringify([]));
+    const reminder = { enabled: false, time: '20:30', soundEnabled: true, pushPermission: 'default' as const };
+    setReminderSettings(reminder);
+    Storage.setItem('reading_reminder_settings', JSON.stringify(reminder));
+    try {
+      localStorage.removeItem('user_profile');
+      localStorage.removeItem('app_ads');
+      localStorage.removeItem('reader_theme');
+      localStorage.removeItem('reader_font_size');
+    } catch { /* ignore */ }
+    setProfileVersion((v) => v + 1);
+  };
+
   const handleResetData = () => {
-    if (window.confirm('آیا مایل به بازنشانی اطلاعات ذخیره‌شده در این مرورگر هستید؟')) {
-      persistBooks(mergeCatalog(initialBooks, null));
-      persistStats(initialUserStats);
-      persistHighlights([]);
-      persistNotes([]);
-      setRecentSearches([]);
-      Storage.setItem('recentSearches', JSON.stringify([]));
-      try {
-        localStorage.removeItem('user_profile');
-        localStorage.removeItem('app_ads');
-      } catch {
-        // ignore
-      }
+    if (window.confirm('آیا مایل به بازنشانی اطلاعات ذخیره‌شده در این مرورگر هستید؟')) resetLocalData();
+  };
+
+  const handleExportBackup = () => {
+    const backup: DibachehBackup = {
+      app: 'dibacheh', version: 1, exportedAt: new Date().toISOString(), books, stats: userStats,
+      notes, highlights, recentSearches,
+      profile: safeParse(Storage.getItem('user_profile'), null), reminder: reminderSettings,
+      darkMode: isDarkMode,
+      readerTheme: (Storage.getItem('reader_theme') as DibachehBackup['readerTheme']) || 'light',
+      readerFontSize: (Storage.getItem('reader_font_size') as DibachehBackup['readerFontSize']) || 'base',
+    };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `dibacheh-backup-${localDateKey()}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportBackup = (text: string): boolean => {
+    const backup = parseBackup(text);
+    if (!backup) return false;
+    persistBooks(mergeCatalog(initialBooks, backup.books));
+    persistStats({ ...initialUserStats, ...backup.stats });
+    persistNotes(backup.notes);
+    persistHighlights(backup.highlights);
+    setRecentSearches(backup.recentSearches);
+    Storage.setItem('recentSearches', JSON.stringify(backup.recentSearches));
+    if (backup.profile) Storage.setItem('user_profile', JSON.stringify(backup.profile));
+    if (backup.reminder) {
+      setReminderSettings(backup.reminder);
+      Storage.setItem('reading_reminder_settings', JSON.stringify(backup.reminder));
     }
+    setIsDarkMode(backup.darkMode);
+    Storage.setItem('darkMode', JSON.stringify(backup.darkMode));
+    Storage.setItem('reader_theme', backup.readerTheme);
+    Storage.setItem('reader_font_size', backup.readerFontSize);
+    setProfileVersion((v) => v + 1);
+    return true;
   };
 
   // Book of the Day item
@@ -745,19 +791,28 @@ export default function App() {
         {/* Render Views Based on Tab */}
         {currentTab === 'profile' ? (
           <UserProfileView
+            key={profileVersion}
             stats={userStats}
             books={books}
-            notesCount={notes.length}
-            highlightsCount={highlights.length}
-            onOpenBook={(book) => {
-              setSelectedBook(book);
-              setShowModal(true);
-            }}
-            onRemoveDownloadedBook={handleRemoveDownloadedBook}
-            onToggleWantToRead={toggleWantToRead}
+            notes={notes}
+            highlights={highlights}
+            onOpenBook={(book) => { setSelectedBook(book); setShowModal(true); }}
+            onOpenReader={handleOpenReader}
+            onGoHome={() => setCurrentTab('home')}
+            onToggleFavorite={(id) => toggleFavorite(id)}
+            onToggleWantToRead={(id) => toggleWantToRead(id)}
+            onToggleRead={(id) => toggleRead(id)}
+            onToggleDownload={(id) => toggleDownload(id)}
+            onDeleteNote={handleDeleteNote}
+            onDeleteHighlight={handleDeleteHighlight}
             dailyReminderSettings={reminderSettings}
             onOpenDailyReminder={() => setShowReminderModal(true)}
             isDarkMode={isDarkMode}
+            onToggleDarkMode={toggleDarkMode}
+            onUpdateDailyGoal={handleUpdateDailyGoal}
+            onExportBackup={handleExportBackup}
+            onImportBackup={handleImportBackup}
+            onResetData={resetLocalData}
           />
         ) : (
           <>
