@@ -91,30 +91,30 @@ export const BookCuratedSections: React.FC<Props> = ({
   const renderRow = (row: RowConfig) => {
     if (!row.books.length) return null;
     return (
-      <section key={row.id} className="space-y-2.5" aria-label={row.title}>
-        <div className="flex items-center justify-between px-1">
+      <section key={row.id} className="space-y-4" aria-label={row.title}>
+        <div className="flex items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <div className="p-1 rounded-lg bg-neutral-100 dark:bg-neutral-800">{row.icon}</div>
-              <h3 className="font-black text-base sm:text-lg text-neutral-900 dark:text-neutral-100">{row.title}</h3>
+              <div className="p-1.5 rounded-xl bg-neutral-100 dark:bg-neutral-800">{row.icon}</div>
+              <h3 className="font-black text-lg sm:text-xl leading-8 text-neutral-900 dark:text-neutral-100">{row.title}</h3>
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${row.badgeColor}`}>{row.badge}</span>
             </div>
-            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 pr-8">{row.subtitle}</p>
+            <p className="text-xs leading-6 text-neutral-500 dark:text-neutral-400 mt-1">{row.subtitle}</p>
           </div>
           <span className="text-xs text-neutral-400 font-medium">{row.books.length} کتاب</span>
         </div>
 
-        <div className="flex items-stretch gap-3 overflow-x-auto pb-2 pt-1 no-scrollbar scroll-smooth snap-x">
+        <div className="flex items-stretch gap-4 overflow-x-auto px-0.5 pb-3 pt-1 no-scrollbar scroll-smooth snap-x">
           {row.books.map((book) => (
             <article
               key={book.id}
               onClick={() => onSelectBook(book)}
-              className={`group shrink-0 snap-start rounded-3xl p-3 border transition-all duration-200 cursor-pointer flex flex-col justify-between hover:shadow-lg active:scale-[0.98] ${
+              className={`group shrink-0 snap-start rounded-[1.6rem] p-3.5 border transition-all duration-200 cursor-pointer flex flex-col justify-between hover:shadow-lg active:scale-[0.98] ${
                 row.large ? 'w-44 sm:w-52' : 'w-40 sm:w-48'
               } ${isDarkMode ? 'bg-neutral-800/80 border-neutral-700/60 hover:border-neutral-600' : 'bg-white border-slate-200/80 hover:border-slate-300 shadow-2xs'}`}
             >
               <div>
-                <div className={`relative w-full rounded-2xl overflow-hidden shadow-2xs mb-2.5 bg-neutral-200 dark:bg-neutral-700 ${row.large ? 'h-52 sm:h-64' : 'h-48 sm:h-56'}`}>
+                <div className={`relative aspect-[2/3] w-full rounded-[1.15rem] overflow-hidden shadow-[0_14px_28px_rgba(15,23,42,0.18)] ring-1 ring-black/5 mb-3.5 bg-neutral-200 dark:bg-neutral-700`}>
                   <BookCover book={book} className="w-full h-full transition-transform duration-300 group-hover:scale-105" />
                   <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
                     <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-black/60 text-white backdrop-blur-xs">{book.readTime}</span>
@@ -130,10 +130,10 @@ export const BookCuratedSections: React.FC<Props> = ({
                   </button>
                   <span className="absolute bottom-1.5 right-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-blue-600/90 text-white backdrop-blur-xs">{book.category}</span>
                 </div>
-                <h4 className="font-bold text-xs sm:text-sm line-clamp-1 group-hover:text-blue-600 transition-colors text-neutral-900 dark:text-neutral-100">{book.title}</h4>
-                <p className="text-[11px] text-neutral-500 dark:text-neutral-400 line-clamp-1 mt-0.5">{book.author}</p>
+                <h4 className="font-extrabold text-sm leading-6 line-clamp-2 min-h-12 group-hover:text-blue-600 transition-colors text-neutral-900 dark:text-neutral-100">{book.title}</h4>
+                <p className="text-xs leading-5 text-neutral-500 dark:text-neutral-400 line-clamp-1 mt-1">{book.author}</p>
               </div>
-              <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-neutral-700/60 flex items-center justify-between text-[11px]">
+              <div className="mt-3 pt-3 border-t border-slate-100 dark:border-neutral-700/60 flex items-center justify-between text-[11px]">
                 <span className="flex items-center gap-1 text-neutral-500 dark:text-neutral-400"><ListChecks className="w-3 h-3" />{book.chapters?.length || 1} بخش</span>
                 <button
                   type="button"
@@ -151,27 +151,27 @@ export const BookCuratedSections: React.FC<Props> = ({
   };
 
   return (
-    <div className="space-y-7 pb-4">
+    <div className="space-y-9 pb-2">
       {renderRow(rows[0])}
 
-      <section aria-label="مجموعه‌های موضوعی" className="grid gap-3 sm:grid-cols-2">
+      <section aria-label="مجموعه‌های موضوعی" className="grid gap-4 sm:grid-cols-2">
         <button
           type="button"
           onClick={() => onSelectTag?.('عادت')}
-          className="overflow-hidden rounded-3xl bg-gradient-to-l from-emerald-600 to-teal-500 p-4 text-right text-white shadow-sm transition hover:shadow-lg active:scale-[0.99]"
+          className="overflow-hidden rounded-[1.6rem] bg-gradient-to-l from-emerald-600 to-teal-500 p-5 text-right text-white shadow-sm transition hover:shadow-lg active:scale-[0.99]"
         >
           <Target className="mb-3 h-7 w-7" />
-          <span className="block text-base font-black">عادت‌های کوچک، نتیجه‌های بزرگ</span>
+          <span className="block text-base font-black leading-7">عادت‌های کوچک، نتیجه‌های بزرگ</span>
           <span className="mt-1 block text-xs leading-6 text-emerald-50">از تغییرهای خیلی کوچک شروع کن؛ بدون فشار و بدون عجله.</span>
           <span className="mt-3 inline-flex items-center gap-1 text-xs font-black">دیدن مجموعه <ChevronLeft className="h-3.5 w-3.5" /></span>
         </button>
         <button
           type="button"
           onClick={() => onSelectCategory?.('مالی')}
-          className="overflow-hidden rounded-3xl bg-gradient-to-l from-indigo-700 to-blue-500 p-4 text-right text-white shadow-sm transition hover:shadow-lg active:scale-[0.99]"
+          className="overflow-hidden rounded-[1.6rem] bg-gradient-to-l from-indigo-700 to-blue-500 p-5 text-right text-white shadow-sm transition hover:shadow-lg active:scale-[0.99]"
         >
           <Wallet className="mb-3 h-7 w-7" />
-          <span className="block text-base font-black">پول و تصمیم‌های بهتر</span>
+          <span className="block text-base font-black leading-7">پول و تصمیم‌های بهتر</span>
           <span className="mt-1 block text-xs leading-6 text-blue-50">رفتار مالی، انتخاب‌های روزمره و ساختن آینده‌ای آرام‌تر.</span>
           <span className="mt-3 inline-flex items-center gap-1 text-xs font-black">دیدن مجموعه <ChevronLeft className="h-3.5 w-3.5" /></span>
         </button>

@@ -40,14 +40,14 @@ export const BookCard: React.FC<BookCardProps> = ({
           onSelect(book);
         }
       }}
-      className={`group relative rounded-2xl p-3.5 sm:p-4 border transition-all duration-200 cursor-pointer flex gap-3.5 hover:shadow-lg active:scale-[0.99] ${
+      className={`group relative rounded-[1.5rem] p-4 sm:p-5 border transition-all duration-200 cursor-pointer flex gap-4 sm:gap-5 hover:shadow-lg active:scale-[0.99] ${
         isDarkMode
           ? 'bg-neutral-800/90 border-neutral-700/70 hover:border-neutral-600 shadow-neutral-950/20'
           : 'bg-white border-slate-200/80 hover:border-slate-300 shadow-xs'
       }`}
     >
       {/* Book Cover Container */}
-      <div className="relative shrink-0 w-22 sm:w-26 h-32 sm:h-38 rounded-xl overflow-hidden shadow-sm bg-neutral-200 dark:bg-neutral-700">
+      <div className="relative shrink-0 w-[5.75rem] sm:w-28 aspect-[2/3] rounded-[1rem] overflow-hidden shadow-[0_14px_28px_rgba(15,23,42,0.18)] ring-1 ring-black/5 bg-neutral-200 dark:bg-neutral-700">
         <BookCover book={book} className="w-full h-full  transition-transform duration-300 group-hover:scale-105" />
 
         {/* Badges on cover */}
@@ -98,7 +98,7 @@ export const BookCard: React.FC<BookCardProps> = ({
         <div>
           <div className="flex items-start justify-between gap-1.5">
             <h3
-              className={`font-bold text-sm sm:text-base leading-snug line-clamp-1 group-hover:text-blue-600 transition-colors ${
+              className={`font-extrabold text-[15px] sm:text-base leading-7 line-clamp-2 group-hover:text-blue-600 transition-colors ${
                 isDarkMode ? 'text-neutral-100' : 'text-neutral-900'
               }`}
             >
@@ -161,11 +161,11 @@ export const BookCard: React.FC<BookCardProps> = ({
             </div>
           </div>
 
-          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 line-clamp-1">
+          <p className="text-xs leading-5 text-neutral-500 dark:text-neutral-400 mt-1 line-clamp-1">
             نویسنده: <span className="text-neutral-700 dark:text-neutral-300 font-medium">{book.author}</span>
           </p>
 
-          <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+          <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); onSelectCategory?.(book.category); }}
@@ -196,8 +196,8 @@ export const BookCard: React.FC<BookCardProps> = ({
           </div>
         </div>
 
-        <p className="mt-2 text-xs leading-relaxed text-neutral-600 dark:text-neutral-300 line-clamp-2">{book.summary}</p>
-        <div className="my-2 flex items-center gap-3 text-[11px] text-neutral-500 dark:text-neutral-400 flex-wrap">
+        <p className="mt-3 text-[13px] leading-6 text-neutral-600 dark:text-neutral-300 line-clamp-2">{book.summary}</p>
+        <div className="my-3 flex items-center gap-3 text-[11px] leading-5 text-neutral-500 dark:text-neutral-400 flex-wrap">
           <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{book.readTime}</span>
           <span className="flex items-center gap-1"><ListChecks className="w-3 h-3" />{chapterCount} بخش</span>
         </div>
@@ -221,7 +221,7 @@ export const BookCard: React.FC<BookCardProps> = ({
         )}
 
         {/* Action Row */}
-        <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-neutral-700/60">
+        <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-neutral-700/60">
           <span className="text-xs text-blue-600 dark:text-blue-400 group-hover:underline font-bold flex items-center gap-1">
             <BookOpen className="w-3.5 h-3.5" />
             <span>{book.progress > 0 && !book.isRead ? 'ادامه و جزئیات' : 'دیدن خلاصه'}</span>

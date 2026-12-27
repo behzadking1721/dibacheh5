@@ -21,26 +21,26 @@ export const ContinueReadingSection: React.FC<Props> = ({ books, onOpenReader, o
   const isContinue = inProgress.length > 0;
 
   return (
-    <section className="px-3 sm:px-4 pt-3" aria-label={isContinue ? 'ادامه مطالعه' : 'نوبت مطالعه'}>
-      <div className="flex items-end justify-between px-1 mb-2.5">
+    <section className="px-4 sm:px-6 pt-5" aria-label={isContinue ? 'ادامه مطالعه' : 'نوبت مطالعه'}>
+      <div className="flex items-end justify-between mb-4">
         <div>
-          <h2 className="font-black text-base sm:text-lg">{isContinue ? 'ادامه بده، نزدیکی 📖' : 'نوبت مطالعه‌ات 🎯'}</h2>
-          <p className="text-[11px] sm:text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+          <h2 className="font-black text-lg sm:text-xl leading-8">{isContinue ? 'ادامه بده، نزدیکی 📖' : 'نوبت مطالعه‌ات 🎯'}</h2>
+          <p className="text-xs leading-6 text-neutral-500 dark:text-neutral-400 mt-1">
             {isContinue ? 'از همان جایی که مانده بودی ادامه بده.' : 'کتاب‌هایی که برای خواندن نشان کرده‌ای.'}
           </p>
         </div>
       </div>
-      <div className="grid gap-2.5 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-3">
         {items.map((book) => {
           const pct = Math.round((book.progress || 0) * 100);
           return (
-            <article key={book.id} className={`rounded-2xl border p-3 flex sm:flex-col gap-3 ${isDarkMode ? 'bg-neutral-800/90 border-neutral-700/70' : 'bg-white border-slate-200/80 shadow-xs'}`}>
+            <article key={book.id} className={`rounded-[1.5rem] border p-4 flex sm:flex-col gap-4 ${isDarkMode ? 'bg-neutral-800/90 border-neutral-700/70' : 'bg-white border-slate-200/80 shadow-xs'}`}>
               <button type="button" onClick={() => onSelectBook(book)} className="shrink-0 text-right">
-                <BookCover book={book} className="w-16 h-24 sm:w-full sm:h-36 rounded-xl" />
+                <BookCover book={book} className="w-16 aspect-[2/3] sm:w-full sm:aspect-[16/10] rounded-[1rem] shadow-[0_12px_24px_rgba(15,23,42,0.16)]" />
               </button>
               <div className="min-w-0 flex-1 flex flex-col">
-                <button type="button" onClick={() => onSelectBook(book)} className="text-right font-bold text-sm line-clamp-1 hover:text-blue-600">{book.title}</button>
-                <p className="text-[11px] text-neutral-500 dark:text-neutral-400 line-clamp-1 mt-0.5">{book.author} • {book.readTime}</p>
+                <button type="button" onClick={() => onSelectBook(book)} className="text-right font-extrabold text-sm leading-6 line-clamp-2 hover:text-blue-600">{book.title}</button>
+                <p className="text-xs leading-5 text-neutral-500 dark:text-neutral-400 line-clamp-1 mt-1">{book.author} • {book.readTime}</p>
                 {pct > 0 && (
                   <div className="mt-2.5">
                     <div className="flex justify-between text-[10px] text-neutral-500 mb-1"><span>خوانده‌ای</span><span className="font-bold text-blue-600 dark:text-blue-400">{pct}٪</span></div>

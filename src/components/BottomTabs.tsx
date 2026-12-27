@@ -18,7 +18,7 @@ const TABS: Array<{ id: TabType; label: string; icon: React.ReactNode }> = [
 export const BottomTabs: React.FC<Props> = ({ currentTab, onChangeTab, isDarkMode }) => (
   <nav
     aria-label="ناوبری اصلی"
-    className={`fixed inset-x-0 bottom-0 z-40 border-t backdrop-blur-xl sm:hidden ${
+    className={`fixed inset-x-0 bottom-0 z-40 border-t shadow-[0_-8px_30px_rgba(15,23,42,0.08)] backdrop-blur-xl sm:hidden ${
       isDarkMode ? 'bg-neutral-900/92 border-neutral-800 text-neutral-300' : 'bg-white/92 border-neutral-200 text-neutral-600'
     }`}
     style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
@@ -35,11 +35,11 @@ export const BottomTabs: React.FC<Props> = ({ currentTab, onChangeTab, isDarkMod
               onChangeTab(tab.id);
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`flex min-h-16 flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] font-bold transition active:scale-[0.97] ${
+            className={`flex min-h-[4.25rem] flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] font-bold leading-4 transition active:scale-[0.97] ${
               active ? 'text-blue-600 dark:text-blue-400' : 'hover:text-blue-600'
             }`}
           >
-            <span className={`rounded-full px-3 py-1 ${active ? 'bg-blue-50 dark:bg-blue-950/70' : ''}`}>{tab.icon}</span>
+            <span className={`rounded-full px-3.5 py-1.5 ${active ? 'bg-blue-50 dark:bg-blue-950/70' : ''}`}>{tab.icon}</span>
             <span>{tab.label}</span>
           </button>
         );
