@@ -104,12 +104,12 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 pt-4">
       {/* Search and Filter Toggle */}
-      <div className="flex items-start gap-2 px-3">
+      <div className="flex items-start gap-2.5 px-4 sm:px-6">
         <div ref={searchBoxRef} className="relative flex-1">
           <div
-            className={`flex items-center gap-2 px-3.5 py-2.5 rounded-full border shadow-2xs transition-all ${
+            className={`flex items-center gap-2 px-4 py-3 rounded-full border shadow-2xs transition-all ${
               isDarkMode
                 ? 'bg-neutral-800 border-neutral-700 text-white focus-within:border-blue-500'
                 : 'bg-white border-slate-200 text-neutral-800 focus-within:border-blue-500'
@@ -125,7 +125,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
               aria-controls="search-suggestions"
               aria-activedescendant={activeSuggestion >= 0 ? `search-suggestion-${activeSuggestion}` : undefined}
               autoComplete="off"
-              className="w-full bg-transparent border-none outline-none text-xs sm:text-sm placeholder-neutral-400"
+              className="w-full bg-transparent border-none outline-none text-sm leading-6 placeholder-neutral-400"
               placeholder="کتاب، نویسنده یا موضوعی که می‌خوای رو بنویس…"
               value={searchQuery}
               onFocus={() => setSuggestionsOpen(true)}
@@ -187,7 +187,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           type="button"
           aria-expanded={showFilterPanel}
           onClick={onToggleFilterPanel}
-          className={`relative p-2.5 rounded-full border shadow-2xs transition-all ${
+          className={`relative p-3 rounded-full border shadow-2xs transition-all ${
             showFilterPanel
               ? 'bg-blue-600 border-blue-600 text-white'
               : isDarkMode
@@ -222,7 +222,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       {/* Filter Panel (Collapsible) */}
       {showFilterPanel && (
         <div
-          className={`mx-3 p-4 rounded-2xl border shadow-sm space-y-3.5 transition-all ${
+          className={`mx-4 sm:mx-6 p-4 sm:p-5 rounded-3xl border shadow-sm space-y-3.5 transition-all ${
             isDarkMode
               ? 'bg-neutral-800/90 border-neutral-700 text-white'
               : 'bg-white border-neutral-200 text-neutral-800'
@@ -356,7 +356,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       )}
 
       {activeFilterCount > 0 && (
-        <div className="px-3 flex items-center justify-center gap-2 flex-wrap text-xs" aria-live="polite">
+        <div className="px-4 sm:px-6 flex items-center justify-center gap-2 flex-wrap text-xs" aria-live="polite">
           <span className="text-neutral-500 dark:text-neutral-400">{totalFiltered > 0 ? `${totalFiltered} کتاب پیدا شد` : 'کتابی با این انتخاب‌ها پیدا نشد'}</span>
           {searchQuery.trim() && <button type="button" onClick={() => onSearchChange('')} className="rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 px-2.5 py-1">«{searchQuery.trim()}» ×</button>}
           {selectedCategory !== 'همه' && <button type="button" onClick={() => onSelectCategory('همه')} className="rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 px-2.5 py-1">{selectedCategory} ×</button>}

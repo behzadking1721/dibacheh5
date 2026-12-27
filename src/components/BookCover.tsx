@@ -83,6 +83,9 @@ export const BookCover = ({ book, className = '' }: { book: Book; className?: st
           loading="lazy"
           className="absolute inset-0 h-full w-full object-cover"
         />
+        <div className="absolute inset-y-0 right-0 w-[8%] bg-gradient-to-l from-black/35 via-black/10 to-white/10" aria-hidden="true" />
+        <div className="absolute inset-y-0 right-[8%] w-px bg-white/30" aria-hidden="true" />
+        <div className="absolute inset-0 shadow-[inset_0_0_24px_rgba(0,0,0,0.18)]" aria-hidden="true" />
       </div>
     );
   }
@@ -95,18 +98,42 @@ export const BookCover = ({ book, className = '' }: { book: Book; className?: st
     <div
       role="img"
       aria-label={`جلد طراحی‌شده دیباچه برای ${book.title}`}
-      className={`relative overflow-hidden text-white ${className}`}
-      style={{ background: `linear-gradient(155deg, ${from}, ${to})` }}
+      className={`relative overflow-hidden text-white [container-type:inline-size] ${className}`}
+      style={{
+        background: `radial-gradient(circle at 22% 12%, ${accent}55, transparent 34%), radial-gradient(circle at 88% 82%, #ffffff2e, transparent 38%), linear-gradient(155deg, ${from}, ${to})`,
+      }}
     >
-      <div className="absolute inset-y-0 right-0 w-[7%] bg-black/25" />
-      <div className="absolute inset-y-0 right-[7%] w-px bg-white/25" />
-      <svg viewBox="0 0 180 156" className="absolute inset-x-0 top-[4%] h-[58%] w-full" aria-hidden="true">
+      {/* Fine paper-like pattern and inner frame */}
+      <div
+        className="absolute inset-0 opacity-[0.16]"
+        style={{ backgroundImage: 'radial-gradient(circle, rgba(255,255,255,.9) .7px, transparent .8px)', backgroundSize: '11px 11px' }}
+        aria-hidden="true"
+      />
+      <div className="absolute inset-[4.5%] rounded-[inherit] border border-white/25" aria-hidden="true" />
+      <div className="absolute -left-[18%] top-[8%] h-[42%] w-[58%] rounded-full border border-white/15" aria-hidden="true" />
+      <div className="absolute -left-[8%] top-[16%] h-[28%] w-[42%] rounded-full border border-white/10" aria-hidden="true" />
+
+      {/* Spine, hinge highlight and page edge */}
+      <div className="absolute inset-y-0 right-0 w-[8%] bg-gradient-to-l from-black/45 via-black/20 to-white/10" aria-hidden="true" />
+      <div className="absolute inset-y-0 right-[8%] w-px bg-white/35" aria-hidden="true" />
+      <div className="absolute inset-y-[3%] left-[2.5%] w-[2%] rounded-full bg-white/25 blur-[1px]" aria-hidden="true" />
+
+      <div className="absolute right-[13%] top-[7%] flex items-center gap-1 text-[clamp(7px,4.2cqw,10px)] font-black text-white/75">
+        <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: accent }} />
+        خلاصه دیباچه
+      </div>
+
+      <svg viewBox="0 0 180 156" className="absolute inset-x-[7%] top-[13%] h-[49%] w-[86%] drop-shadow-[0_8px_14px_rgba(0,0,0,0.28)]" aria-hidden="true">
         <Motif id={book.id} color={accent} />
       </svg>
-      <div className="absolute inset-x-0 bottom-0 p-[9%] pt-0 text-right">
-        <div className="text-[clamp(10px,1.35vw,17px)] font-black leading-snug line-clamp-3 drop-shadow">{book.title}</div>
-        <div className="mt-1 text-[clamp(7px,.8vw,10px)] font-bold text-white/80 line-clamp-1">{book.author}</div>
-        <div className="mt-1 text-[7px] font-black tracking-wide text-white/60">خلاصه دیباچه</div>
+
+      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 via-black/25 to-transparent px-[11%] pb-[9%] pt-[24%] text-right">
+        <div className="text-[clamp(11px,8.2cqw,19px)] font-black leading-[1.55] line-clamp-3 drop-shadow">{book.title}</div>
+        <div className="mt-[4%] flex items-center gap-2">
+          <span className="h-px flex-1 bg-white/35" aria-hidden="true" />
+          <span className="h-1.5 w-1.5 rotate-45" style={{ backgroundColor: accent }} aria-hidden="true" />
+        </div>
+        <div className="mt-[3%] text-[clamp(8px,5cqw,12px)] font-bold leading-5 text-white/85 line-clamp-1">{book.author}</div>
       </div>
     </div>
   );

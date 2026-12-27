@@ -1004,16 +1004,16 @@ export default function App() {
         ) : (
           <>
             {currentTab === 'home' && !hasActiveFilters && (
-              <section aria-label="معرفی دیباچه" className="px-3 sm:px-4 pt-3">
+              <section aria-label="معرفی دیباچه" className="px-4 sm:px-6 pt-4 sm:pt-6">
                 <div className="overflow-hidden rounded-[2rem] bg-gradient-to-l from-blue-700 via-blue-600 to-indigo-600 text-white shadow-md">
-                  <div className="grid items-center gap-4 p-4 sm:grid-cols-[1fr_auto] sm:p-6">
+                  <div className="grid items-center gap-5 p-5 sm:grid-cols-[1fr_auto] sm:p-7">
                     <div>
                       <span className="inline-flex rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-black">رایگان · فارسی · بدون نیاز به حساب</span>
-                      <h2 className="mt-3 text-2xl font-black leading-tight sm:text-3xl">خلاصه کتاب‌های مهم، در چند دقیقه</h2>
-                      <p className="mt-2 max-w-xl text-sm leading-7 text-blue-50">از بین {books.length} خلاصه برگزیده، موضوع مورد علاقه‌ات را پیدا کن و همان حالا خواندن را شروع کن.</p>
+                      <h2 className="mt-3 text-[1.65rem] font-black leading-[1.45] sm:text-[2rem]">خلاصه کتاب‌های مهم، در چند دقیقه</h2>
+                      <p className="mt-2 max-w-xl text-sm leading-8 text-blue-50">از بین {books.length} خلاصه برگزیده، موضوع مورد علاقه‌ات را پیدا کن و همان حالا خواندن را شروع کن.</p>
                       <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-bold text-blue-50">
                         <span className="rounded-full bg-white/12 px-2.5 py-1">{books.length} کتاب</span>
-                        <span className="rounded-full bg-white/12 px-2.5 py-1">{categories.length} موضوع</span>
+                        <span className="rounded-full bg-white/12 px-2.5 py-1">۶ بخش برای هر کتاب</span>
                         <span className="rounded-full bg-white/12 px-2.5 py-1">هر خلاصه حدود ۱۰ دقیقه</span>
                       </div>
                     </div>
@@ -1027,11 +1027,11 @@ export default function App() {
               </section>
             )}
 
-            {renderFilterBar(currentTab !== 'categories')}
+            {renderFilterBar(false)}
 
 
             {currentTab === 'categories' && (
-              <main className="px-3 sm:px-4 py-4 pb-10">
+              <main className="px-4 sm:px-6 py-5 pb-12">
                 <div className="mb-4">
                   <h2 className="text-xl font-black">دسته‌بندی‌ها</h2>
                   <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">امروز چی می‌خوای بخونی؟ یک موضوع را انتخاب کن.</p>
@@ -1079,7 +1079,7 @@ export default function App() {
 
             {/* Curated Recommendations by Subject / Topic (جدید، ترند، پیشنهادی، مشهور، باید بخوانم) */}
             {currentTab === 'home' && !hasActiveFilters && (
-              <div className="px-3 sm:px-4 pt-1">
+              <div className="px-4 sm:px-6 pt-2">
                 <BookCuratedSections
                   books={books}
                   onSelectBook={(b) => {
@@ -1099,7 +1099,7 @@ export default function App() {
 
             {/* Main View: Book Grid OR Notes & Highlights Tab */}
             {currentTab !== 'categories' && (
-            <main className="px-3 sm:px-4 py-3">
+            <main className="px-4 sm:px-6 py-5">
               {currentTab === 'notes' ? (
                 <NotesHighlightsView
                   highlights={highlights}
@@ -1116,7 +1116,7 @@ export default function App() {
                   isDarkMode={isDarkMode}
                 />
               ) : filteredBooks.length > 0 ? (
-                <div className="space-y-4 pb-8">
+                <div className="space-y-5 pb-10">
                   {/* Category / Library Heading when on Home */}
                   {currentTab === 'home' && hasActiveFilters && (
                     <div className="pt-2 pb-2 border-b border-neutral-200/60 dark:border-neutral-800">
@@ -1131,7 +1131,7 @@ export default function App() {
                   )}
                   {currentTab === 'home' && !hasActiveFilters && (
                     <div className="flex items-center justify-between pt-2 pb-1 border-b border-neutral-200/60 dark:border-neutral-800">
-                      <h3 className="text-sm sm:text-base font-bold text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
+                      <h3 className="text-base sm:text-lg font-black leading-7 text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
                         <span>📚</span>
                         <span>همه خلاصه‌ها</span>
                       </h3>
@@ -1141,7 +1141,7 @@ export default function App() {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                     {filteredBooks.map((book) => (
                       <BookCard
                         key={book.id}
@@ -1219,7 +1219,7 @@ export default function App() {
           </>
         )}
 
-        <footer className="border-t border-neutral-200/70 dark:border-neutral-800 px-3 sm:px-4 py-5 pb-24 sm:pb-8">
+        <footer className="border-t border-neutral-200/70 dark:border-neutral-800 px-4 sm:px-6 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-8">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-neutral-500 dark:text-neutral-400">
             <p className="font-bold">دیباچه؛ خلاصه کتاب فارسی، ساده و شفاف</p>
             <nav aria-label="پیوندهای دیباچه" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
