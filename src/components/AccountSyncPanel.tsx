@@ -1,25 +1,24 @@
 import React, { useState } from 'react';
-import { Cloud, CloudOff, LogOut, Mail, RefreshCw, Shield, Trash2 } from 'lucide-react';
+import { Cloud, CloudOff, LogIn, LogOut, Mail, RefreshCw, Shield } from 'lucide-react';
 import type { AccountSync } from '../auth/useAccountSync';
 
 interface Props {
   account: AccountSync;
   card: string;
-  onExportBackup: () => void;
 }
 
-export const AccountSyncPanel: React.FC<Props> = ({ account, card, onExportBackup }) => {
+export const AccountSyncPanel: React.FC<Props> = ({ account, card }) => {
   const [mode, setMode] = useState<'signin' | 'signup' | 'magic'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showForm, setShowForm] = useState(false);
 
   if (!account.enabled) {
     return (
       <section className={`p-4 rounded-3xl border shadow-xs ${card}`} aria-labelledby="account-title">
-        <h3 id="account-title" className="font-black flex items-center gap-2"><CloudOff className="w-4 h-4 text-neutral-400" /> حساب و همگام‌سازی</h3>
+        <h3 id="account-title" className="font-black flex items-center gap-2"><CloudOff className="w-4 h-4 text-neutral-400" /> حساب و همگام‌سازی دستی</h3>
         <p className="text-xs leading-6 mt-1 text-neutral-500 dark:text-neutral-400">
           کد حساب و همگام‌سازی آماده است، ولی هنوز به پایگاه داده دیباچه وصل نشده. فعلاً مثل مهمان بخوان؛
           علاقه‌مندی‌ها، پیشرفت، یادداشت‌ها و تنظیماتت در همین مرورگر می‌ماند و با فایل پشتیبان قابل انتقال است.
@@ -48,7 +47,7 @@ export const AccountSyncPanel: React.FC<Props> = ({ account, card, onExportBacku
 
   return (
     <section className={`p-4 rounded-3xl border shadow-xs space-y-3 ${card}`} aria-labelledby="account-title">
-      <h3 id="account-title" className="font-black flex items-center gap-2"><Cloud className="w-4 h-4 text-blue-500" /> حساب و همگام‌سازی</h3>
+      <h3 id="account-title" className="font-black flex items-center gap-2"><Cloud className="w-4 h-4 text-blue-500" /> حساب و همگام‌سازی دستی</h3>
       {account.session ? (
         <>
           <p className="text-xs leading-6 text-neutral-500 dark:text-neutral-400">
@@ -64,21 +63,8 @@ export const AccountSyncPanel: React.FC<Props> = ({ account, card, onExportBacku
               className="px-3 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50">
               <RefreshCw className={`w-4 h-4 ${account.status === 'syncing' ? 'animate-spin' : ''}`} /> همگام‌سازی
             </button>
-            <button onClick={onExportBackup} className="px-3 py-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-xs font-bold">دانلود اطلاعات من</button>
             <button onClick={() => void account.signOut()} className="px-3 py-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-xs font-bold flex items-center gap-1.5"><LogOut className="w-4 h-4" /> خروج</button>
           </div>
-          {!confirmDelete ? (
-            <button onClick={() => setConfirmDelete(true)} className="text-xs font-bold text-red-600 flex items-center gap-1.5"><Trash2 className="w-3.5 h-3.5" /> پاک‌کردن داده ابری من</button>
-          ) : (
-            <div className="rounded-2xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 p-3 space-y-2">
-              <p className="text-xs font-bold text-red-700 dark:text-red-300">داده همگام‌شده از ابر پاک شود؟ نسخه این مرورگر می‌ماند.</p>
-              <div className="flex gap-2">
-                <button onClick={() => { void account.deleteCloudData().catch((err) => setError(err instanceof Error ? err.message : 'پاک‌کردن نشد.')); setConfirmDelete(false); }}
-                  className="px-3 py-2 rounded-xl bg-red-600 text-white text-xs font-bold">آره، از ابر پاک کن</button>
-                <button onClick={() => setConfirmDelete(false)} className="px-3 py-2 rounded-xl bg-white dark:bg-neutral-800 text-xs font-bold">انصراف</button>
-              </div>
-            </div>
-          )}
           {error && <p role="alert" className="text-xs font-bold text-red-600">{error}</p>}
         </>
       ) : (
@@ -86,6 +72,9 @@ export const AccountSyncPanel: React.FC<Props> = ({ account, card, onExportBacku
           <p className="text-xs leading-6 text-neutral-500 dark:text-neutral-400">
             بدون حساب هم می‌توانی بخوانی. اگر حساب بسازی، اطلاعات همین مرورگر پاک نمی‌شود؛ بعد از ورود، با دکمه همگام‌سازی دستی آن را به حسابت منتقل می‌کنی.
           </p>
+          {!showForm ? (
+            <button onClick={() => setShowForm(true)} className="min-h-11 px-4 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center gap-1.5"><LogIn className="w-4 h-4" /> ورود یا ساخت حساب</button>
+          ) : (<>
           <div className="flex gap-1.5" role="tablist" aria-label="روش ورود">
             {([['signin', 'ورود'], ['signup', 'ساخت حساب'], ['magic', 'لینک ایمیلی']] as const).map(([id, label]) => (
               <button key={id} role="tab" aria-selected={mode === id} onClick={() => setMode(id)}
@@ -111,6 +100,7 @@ export const AccountSyncPanel: React.FC<Props> = ({ account, card, onExportBacku
           {account.message && <p role="status" className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold p-3">{account.message}</p>}
           {error && <p role="alert" className="text-xs font-bold text-red-600">{error}</p>}
           <p className="text-[11px] flex items-center gap-1 text-neutral-400"><Shield className="w-3.5 h-3.5" /> هر کاربر فقط اطلاعات خودش را می‌بیند.</p>
+          </>)}
         </>
       )}
     </section>

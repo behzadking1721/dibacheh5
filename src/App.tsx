@@ -10,7 +10,6 @@ import { BookCuratedSections } from './components/BookCuratedSections';
 import { ContinueReadingSection } from './components/ContinueReadingSection';
 import { BottomTabs } from './components/BottomTabs';
 import { BookCover } from './components/BookCover';
-import { GamificationBanner } from './components/GamificationBanner';
 const ChallengesModal = lazy(() => import('./components/ChallengesModal').then((m) => ({ default: m.ChallengesModal })));
 const NotesHighlightsView = lazy(() => import('./components/NotesHighlightsView').then((m) => ({ default: m.NotesHighlightsView })));
 const UserProfileView = lazy(() => import('./components/UserProfileView').then((m) => ({ default: m.UserProfileView })));
@@ -22,7 +21,7 @@ const DailyReminderModal = lazy(() => import('./components/DailyReminderModal').
 import { ReminderToast } from './components/ReminderToast';
 import { playReminderChime, triggerBrowserNotification } from './utils/notificationSound';
 import { allTags, categoryOptions, localDateKey, mergeCatalog, normalizeFa, readMinutes, safeParse, searchBooks, searchSuggestions, type SearchSuggestion } from './utils/bookLogic';
-import { parseBackup, type DibachehBackup } from './utils/libraryLogic';
+import { parseBackup, type DibachehBackup, type LibraryTab } from './utils/libraryLogic';
 import { useAccountSync } from './auth/useAccountSync';
 import { applyBookStates, bookStatesFromBooks, type DibachehSyncSnapshot } from './auth/syncLogic';
 import { catalogConfig, checkAdminAccess, fetchDatabaseCatalog } from './admin/catalog';
@@ -139,6 +138,7 @@ export default function App() {
   });
   const [showReminderModal, setShowReminderModal] = useState(false);
   const [profileVersion, setProfileVersion] = useState(0);
+  const [libraryTab, setLibraryTab] = useState<LibraryTab>('continue');
   const [isAdmin, setIsAdmin] = useState(false);
   const catalogRef = useRef<Book[]>(initialBooks);
   const catalogSourceRef = useRef<'fallback' | 'database'>('fallback');
@@ -943,17 +943,6 @@ export default function App() {
           showAdmin={isAdmin || currentTab === 'admin'}
         />
 
-        {/* Gamification & Daily Goal Bar (Shown on Home and reading tabs) */}
-        {(currentTab === 'profile' || currentTab === 'library') && (userStats.xpPoints > 0 || userStats.streakDays > 0 || userStats.todayMinutesRead > 0) && (
-          <div className="pt-3">
-            <GamificationBanner
-              stats={userStats}
-              onOpenChallenges={() => setChallengesVisible(true)}
-              isDarkMode={isDarkMode}
-            />
-          </div>
-        )}
-
         {/* Render Views Based on Tab */}
         {currentTab === 'admin' ? (
           <AdminPanel
@@ -990,7 +979,11 @@ export default function App() {
             onResetData={resetLocalData}
             onOpenInfo={openInfo}
             accountSync={accountSync}
-            focusLibrary={currentTab === 'library'}
+            mode={currentTab === 'library' ? 'library' : 'profile'}
+            initialLibraryTab={libraryTab}
+            onOpenLibrary={(tab) => { setLibraryTab(tab); setCurrentTab('library'); }}
+            isAdmin={isAdmin}
+            onOpenAdmin={() => setCurrentTab('admin')}
           />
         ) : currentTab === 'about' ? (
           <AboutContactView
