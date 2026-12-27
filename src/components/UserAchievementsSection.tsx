@@ -37,6 +37,7 @@ export const UserAchievementsSection: React.FC<UserAchievementsSectionProps> = (
 }) => {
   const [filter, setFilter] = useState<'all' | 'unlocked' | 'locked'>('all');
   const [selectedBadge, setSelectedBadge] = useState<AchievementBadge | null>(null);
+  const [expanded, setExpanded] = useState(false);
 
   // Compute calculated metrics
   const totalReadBooks = useMemo(() => books.filter((b) => b.isRead).length, [books]);
@@ -64,7 +65,6 @@ export const UserAchievementsSection: React.FC<UserAchievementsSectionProps> = (
         targetValue: 3,
         unit: 'کتاب',
         isUnlocked: totalReadBooks >= 3,
-        unlockedAt: totalReadBooks >= 3 ? '۱۴۰۳/۰۲/۱۵' : undefined,
       },
       {
         id: 'early_bird',
@@ -79,7 +79,6 @@ export const UserAchievementsSection: React.FC<UserAchievementsSectionProps> = (
         targetValue: Math.max(15, stats.dailyGoalMinutes),
         unit: 'دقیقه',
         isUnlocked: stats.todayMinutesRead >= Math.max(15, stats.dailyGoalMinutes),
-        unlockedAt: stats.todayMinutesRead >= Math.max(15, stats.dailyGoalMinutes) ? 'امروز' : undefined,
       },
       {
         id: 'consistency_master',
@@ -94,7 +93,6 @@ export const UserAchievementsSection: React.FC<UserAchievementsSectionProps> = (
         targetValue: 5,
         unit: 'روز پیوسته',
         isUnlocked: stats.streakDays >= 5,
-        unlockedAt: stats.streakDays >= 5 ? 'دیروز' : undefined,
       },
       {
         id: 'idea_hunter',
@@ -109,7 +107,6 @@ export const UserAchievementsSection: React.FC<UserAchievementsSectionProps> = (
         targetValue: 4,
         unit: 'نکته',
         isUnlocked: totalNotesAndHighlights >= 4,
-        unlockedAt: totalNotesAndHighlights >= 4 ? 'هفته جاری' : undefined,
       },
       {
         id: 'offline_voyager',
@@ -124,7 +121,6 @@ export const UserAchievementsSection: React.FC<UserAchievementsSectionProps> = (
         targetValue: 2,
         unit: 'کتاب دانلودشده',
         isUnlocked: downloadedBooksCount >= 2,
-        unlockedAt: downloadedBooksCount >= 2 ? '۱۴۰۳/۰۲/۰۱' : undefined,
       },
       {
         id: 'priority_master',
@@ -139,7 +135,6 @@ export const UserAchievementsSection: React.FC<UserAchievementsSectionProps> = (
         targetValue: 3,
         unit: 'کتاب در نوبت',
         isUnlocked: wantToReadCount >= 3,
-        unlockedAt: wantToReadCount >= 3 ? 'هفته جاری' : undefined,
       },
       {
         id: 'horizon_explorer',
@@ -154,7 +149,6 @@ export const UserAchievementsSection: React.FC<UserAchievementsSectionProps> = (
         targetValue: 3,
         unit: 'دسته‌بندی',
         isUnlocked: readCategoriesCount >= 3,
-        unlockedAt: readCategoriesCount >= 3 ? 'ماه گذشته' : undefined,
       },
       {
         id: 'scholar_pioneer',
@@ -169,7 +163,6 @@ export const UserAchievementsSection: React.FC<UserAchievementsSectionProps> = (
         targetValue: 250,
         unit: 'امتیاز XP',
         isUnlocked: stats.xpPoints >= 250,
-        unlockedAt: stats.xpPoints >= 250 ? 'به‌تازگی' : undefined,
       },
     ];
   }, [
@@ -190,6 +183,7 @@ export const UserAchievementsSection: React.FC<UserAchievementsSectionProps> = (
   const unlockPercentage = Math.round((unlockedCount / totalBadgesCount) * 100);
   const totalEarnedXP = unlockedBadges.reduce((acc, b) => acc + b.xpReward, 0);
 
+  const nextBadge = badges.filter((b) => !b.isUnlocked).sort((a, b) => (b.currentValue / b.targetValue) - (a.currentValue / a.targetValue))[0];
   const filteredBadges = useMemo(() => {
     if (filter === 'unlocked') return badges.filter((b) => b.isUnlocked);
     if (filter === 'locked') return badges.filter((b) => !b.isUnlocked);
@@ -301,13 +295,13 @@ export const UserAchievementsSection: React.FC<UserAchievementsSectionProps> = (
           </div>
           <div>
             <h4 className="text-sm sm:text-base font-black flex items-center gap-2">
-              <span>مدال‌های افتخار و دستاوردهای مطالعه</span>
+              <span>دستاوردها</span>
               <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300">
                 {unlockedCount} از {totalBadgesCount} کسب‌شده
               </span>
             </h4>
             <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-              نشان‌ها و رتبه‌های اختصاصی شما بر اساس استمرار، نظم و عمق مطالعه
+              خلاصه مدال‌های مطالعه‌ات
             </p>
           </div>
         </div>
@@ -321,6 +315,14 @@ export const UserAchievementsSection: React.FC<UserAchievementsSectionProps> = (
         </div>
       </div>
 
+      {!expanded ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-neutral-500 dark:text-neutral-400">
+            {nextBadge ? <>نزدیک‌ترین مدال بعدی: <b className="text-neutral-900 dark:text-white">{nextBadge.icon} {nextBadge.title}</b> · {nextBadge.currentValue} از {nextBadge.targetValue} {nextBadge.unit}</> : 'همه مدال‌ها را گرفته‌ای؛ آفرین!'}
+          </p>
+          <button onClick={() => setExpanded(true)} className="min-h-11 px-4 rounded-xl bg-blue-600 text-white text-xs font-bold">همه دستاوردها</button>
+        </div>
+      ) : (<>
       {/* Progress Bar & Filter Pills */}
       <div className="space-y-3">
         {/* Progress Bar */}
@@ -470,6 +472,7 @@ export const UserAchievementsSection: React.FC<UserAchievementsSectionProps> = (
         })}
       </div>
 
+      </>)}
       {/* Badge Detail Modal */}
       <AnimatePresence>
         {selectedBadge && (
