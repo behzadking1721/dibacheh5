@@ -42,6 +42,7 @@ export interface Book {
   cover: string;
   accentColor?: string;
   category: string;
+  tags?: string[];
   readTime: string;
   rating: number;
   publishYear: number;
@@ -111,5 +112,5 @@ export interface AchievementBadge {
 }
 
 export type TabType = 'home' | 'wantToRead' | 'favorites' | 'read' | 'notes' | 'offline' | 'profile';
-export type SortOption = 'title' | 'rating' | 'year' | 'popular';
+export type SortOption = 'relevance' | 'title' | 'newest' | 'oldest' | 'shortest';
 export type ReaderTheme = 'light' | 'yellow' | 'sepia' | 'dark' | 'amoled';
