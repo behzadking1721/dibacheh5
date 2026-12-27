@@ -36,7 +36,7 @@ export const BookReviewsSection: React.FC<BookReviewsSectionProps> = ({
 
     onAddReview({
       bookId,
-      userName: authorName.trim() || 'کاربر خلاصه کده',
+      userName: authorName.trim() || 'کاربر دیباچه',
       rating: newRating,
       comment: commentText.trim(),
     });

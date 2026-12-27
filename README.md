@@ -1,18 +1,17 @@
 <div align="center">
 
-# 📚 خلاصه کده | KholasehKadeh
-### سامانه مدرن، هوشمند و جامع مطالعه خلاصه برترین کتاب‌های جهان
+# 📚 دیباچه | Dibacheh
+### کتابخانه فارسی خلاصه کتاب‌های برگزیده
 
 [![React](https://img.shields.io/badge/React-19-blue.svg?logo=react&logoColor=white)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![TailwindCSS](https://img.shields.io/badge/TailwindCSS-4-38B2AC.svg?logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 [![Vite](https://img.shields.io/badge/Vite-6-646CFF.svg?logo=vite&logoColor=white)](https://vitejs.dev/)
 [![PWA Ready](https://img.shields.io/badge/PWA-Installable-purple.svg?logo=pwa&logoColor=white)](https://web.dev/progressive-web-apps/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 *تجربه‌ای دلنشین از یادگیری سریع، مرور نکات کلیدی و گسترش دانش با خلاصه کتاب‌های برگزیده در محیطی بهینه و محافظ چشم.*
 
-[مشاهده دمو آنلاین](https://ais-dev-qugxx77fjzipyfasakgsau-1005018582322.asia-southeast1.run.app) • [قابلیت‌ها](#-امکانات-و-قابلیت‌های-پیاده‌سازی‌شده) • [نصب و راه‌اندازی](#-نصب-و-راه‌اندازی) • [نقشه راه آینده](#-پیشنهادها-و-نقشه-راه-آینده)
+[مشاهده نسخه عمومی](https://dibacheh.vercel.app/) • [قابلیت‌ها](#-امکانات-و-قابلیت‌های-پیاده‌سازی‌شده) • [نصب و راه‌اندازی](#-نصب-و-راه‌اندازی) • [نقشه راه آینده](#-پیشنهادها-و-نقشه-راه-آینده)
 
 ---
 
@@ -20,7 +19,7 @@
 
 ## 📖 درباره پروژه
 
-**خلاصه کده** یک پلتفرم وب پیشرو (Progressive Web App) جهت دسترسی به چکیده و نکات طلایی پرفروش‌ترین کتاب‌های موفقیت، رشد فردی، روانشناسی، مدیریت، کسب‌وکار، بیوگرافی و رمان‌های شاخص جهان به زبان فارسی است. این سامانه با تمرکز ویژه بر **خوانایی بالا، سرعت بی‌نظیر، عملکرد آفلاین و بدون خستگی چشم** توسعه یافته است.
+**دیباچه** یک وب‌اپ فارسی برای خواندن خلاصه کتاب‌های برگزیده است. نسخه عمومی فعلی یک نسخه اولیه با ۱۰ کتاب نمونه است؛ علاقه‌مندی‌ها، یادداشت‌ها و پیشرفت مطالعه فقط در مرورگر همان کاربر ذخیره می‌شوند و حساب کاربری، همگام‌سازی بین دستگاه‌ها یا پرداخت واقعی ندارد.
 
 ---
 
@@ -78,9 +77,9 @@
 - انیمیشن‌های روان و سیال با `motion`.
 - کامپوننت‌های بهینه‌سازی شده بدون المان‌های بصری شلوغ و خسته‌کننده.
 
-### 🛡️ ۹. پنل ادمین و مدیریت محتوا
-- امکان افزودن، ویرایش و حذف کتاب‌ها.
-- مدیریت بنرهای تبلیغاتی، رتبه‌بندی‌ها و تنظیمات سامانه.
+### 🛡️ ۹. وضعیت نسخه عمومی
+- ورودی پنل مدیریت در نسخه عمومی پنهان و غیرفعال است.
+- خرید و تبلیغات نمونه فعال نیستند و کتاب‌های موجود رایگان‌اند.
 
 ---
 
@@ -94,7 +93,6 @@
 | **آیکون‌ها** | [Lucide React](https://lucide.dev/) |
 | **بیلد و اجرا** | [Vite 6](https://vitejs.dev/) |
 | **قابلیت‌های آفلاین و نصبی** | [Vite Plugin PWA](https://vite-pwa-org.netlify.app/) |
-| **بک‌اند اختیاری و هوش مصنوعی** | Express + Google GenAI SDK |
 
 ---
 
@@ -104,10 +102,10 @@
 
 ```bash
 # ۱. کلون کردن مخزن
-git clone https://github.com/your-username/kholaseh-kadeh.git
+git clone https://github.com/behzadking1721/dibacheh5.git
 
 # ۲. ورود به دایرکتوری پروژه
-cd kholaseh-kadeh
+cd dibacheh5
 
 # ۳. نصب پکیج‌ها و وابستگی‌ها
 npm install

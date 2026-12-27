@@ -64,7 +64,7 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
     const originalDesc = document.querySelector('meta[name="description"]')?.getAttribute('content') || '';
 
     // Update document title for SEO
-    document.title = `خلاصه کتاب ${book.title} اثر ${book.author} | خلاصه کده`;
+    document.title = `خلاصه کتاب ${book.title} اثر ${book.author} | دیباچه`;
 
     // Update meta description
     const metaDesc = document.querySelector('meta[name="description"]');
@@ -123,7 +123,7 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
       try {
         await navigator.share({
           title: `خلاصه کتاب ${book.title}`,
-          text: `خلاصه کتاب ${book.title} از ${book.author} را در خلاصه کده به رایگان بخوانید:`,
+          text: `خلاصه کتاب ${book.title} از ${book.author} را در دیباچه به رایگان بخوانید:`,
           url: shareUrl,
         });
         return;

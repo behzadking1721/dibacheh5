@@ -14,12 +14,14 @@ export default defineConfig(() => {
         includeAssets: ['favicon.ico', 'icon.svg'],
         manifest: {
           id: '/',
-          name: 'خلاصه کده - خلاصه برترین کتاب‌های جهان',
-          short_name: 'خلاصه کده',
-          description: 'مطالعه و گوش دادن به خلاصه کاربردی برترین کتاب‌های موفقیت، مدیریت، روانشناسی و مالی جهان به زبان فارسی',
+          name: 'دیباچه - خلاصه کتاب‌های برگزیده',
+          short_name: 'دیباچه',
+          description: 'مطالعه خلاصه کتاب‌های برگزیده به فارسی همراه با جست‌وجو، علاقه‌مندی و یادداشت',
           theme_color: '#2563eb',
           background_color: '#f8fafc',
           display: 'standalone',
+          lang: 'fa',
+          dir: 'rtl',
           start_url: '/',
           scope: '/',
           icons: [

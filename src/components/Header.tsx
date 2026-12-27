@@ -1,5 +1,5 @@
 import React from 'react';
-import { Moon, Sun, Smartphone, Monitor, Lightbulb, User, Shield, BookOpen, Bell } from 'lucide-react';
+import { Moon, Sun, Smartphone, Monitor, User, BookOpen, Bell } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 import { TabType } from '../types';
 
@@ -10,7 +10,6 @@ interface HeaderProps {
   onToggleDarkMode: () => void;
   isPhoneFrame: boolean;
   onTogglePhoneFrame: () => void;
-  onOpenSuggestions: () => void;
   onOpenDailyReminder: () => void;
   reminderEnabled?: boolean;
 }
@@ -22,7 +21,6 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleDarkMode,
   isPhoneFrame,
   onTogglePhoneFrame,
-  onOpenSuggestions,
   onOpenDailyReminder,
   reminderEnabled = false,
 }) => {
@@ -39,7 +37,7 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
             <div>
               <h1 className="text-base sm:text-xl font-black tracking-tight flex items-center gap-1.5">
-                <span>خلاصه کده</span>
+                <span>دیباچه</span>
                 <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/30 text-emerald-200 border border-emerald-400/30 font-bold">
                   رایگان
                 </span>
@@ -69,21 +67,6 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="hidden sm:inline">پروفایل</span>
             </button>
 
-            {/* Admin Dashboard tab button */}
-            <button
-              id="header-admin-dashboard-btn"
-              onClick={() => onChangeTab(currentTab === 'admin' ? 'home' : 'admin')}
-              className={`p-1.5 rounded-full transition-all flex items-center gap-1 text-xs font-bold ${
-                currentTab === 'admin'
-                  ? 'bg-amber-400 text-neutral-900 shadow-xs'
-                  : 'bg-white/10 hover:bg-white/20 text-white'
-              }`}
-              title="پنل مدیریت کتاب‌ها و تبلیغات"
-            >
-              <Shield className="w-4 h-4" />
-              <span className="hidden sm:inline">مدیریت</span>
-            </button>
-
             {/* Daily Reminder Button */}
             <button
               id="header-daily-reminder-btn"
@@ -101,15 +84,6 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </button>
 
-            {/* Suggestions button */}
-            <button
-              id="open-suggestions-button"
-              onClick={onOpenSuggestions}
-              className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 transition-all text-white"
-              title="پیشنهادات توسعه بعدی"
-            >
-              <Lightbulb className="w-4 h-4 text-amber-300 fill-amber-300" />
-            </button>
 
             {/* Mobile frame toggle */}
             <button

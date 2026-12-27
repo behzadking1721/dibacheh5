@@ -10,7 +10,7 @@ export const initialAds: AdItem[] = [
     sponsorName: 'آکادمی رشد و تحول فردی',
     badge: 'اسپانسر ویژه',
     bgColor: 'from-blue-600 to-indigo-700',
-    active: true,
+    active: false,
   },
   {
     id: 'ad-2',
@@ -21,7 +21,7 @@ export const initialAds: AdItem[] = [
     sponsorName: 'دیجی‌ریدر ایران',
     badge: 'پیشنهاد ویژه کتاب‌خوان‌ها',
     bgColor: 'from-emerald-600 to-teal-700',
-    active: true,
+    active: false,
   },
   {
     id: 'ad-3',
@@ -32,6 +32,6 @@ export const initialAds: AdItem[] = [
     sponsorName: 'اپلیکیشن تسک‌میت',
     badge: 'تبلیغ منتخب',
     bgColor: 'from-purple-600 to-violet-700',
-    active: true,
+    active: false,
   },
 ];

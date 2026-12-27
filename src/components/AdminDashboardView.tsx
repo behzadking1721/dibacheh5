@@ -180,7 +180,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           </div>
           <div>
             <h3 className="text-base font-black flex items-center gap-1.5">
-              <span>پنل مدیریت خلاصه کده</span>
+              <span>پنل مدیریت دیباچه</span>
               <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 text-[10px] font-bold">
                 Admin
               </span>
