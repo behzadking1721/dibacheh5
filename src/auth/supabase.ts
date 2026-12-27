@@ -20,12 +20,58 @@ export const supabaseConfig = (): SupabaseConfig | null => {
   return { url, anonKey };
 };
 
-export const loadSession = (): AuthSession | null => {
+export const normalizeEmail = (email: string): string => email.trim().toLowerCase();
+
+interface JwtPayload {
+  sub?: string;
+  email?: string;
+  exp?: number;
+  iss?: string;
+  ref?: string;
+  aud?: string | string[];
+  role?: string;
+}
+
+const decodeJwtPayload = (token: string): JwtPayload | null => {
+  try {
+    const part = token.split('.')[1];
+    if (!part) return null;
+    const base64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+    return JSON.parse(atob(padded)) as JwtPayload;
+  } catch { return null; }
+};
+
+/**
+ * A stored session is only trusted when its JWT was issued by the Supabase
+ * project this build is configured for. This prevents an old session from a
+ * different project (or an edited localStorage value) from making the UI
+ * look logged in while auth.users in the current project has no such user.
+ * The server still validates the token before sync/admin work.
+ */
+export const sessionMatchesConfig = (session: AuthSession, config: SupabaseConfig): boolean => {
+  const payload = decodeJwtPayload(session.accessToken);
+  if (!payload?.sub || payload.sub !== session.user.id) return false;
+  const projectRef = new URL(config.url).hostname.split('.')[0];
+  const issuerMatches = payload.iss === `${config.url}/auth/v1`;
+  const refMatches = payload.ref === projectRef;
+  if (!issuerMatches && !refMatches) return false;
+  if (payload.email && session.user.email
+    && normalizeEmail(payload.email) !== normalizeEmail(session.user.email)) return false;
+  return true;
+};
+
+export const loadSession = (config?: SupabaseConfig | null): AuthSession | null => {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as AuthSession;
-    return parsed?.accessToken && parsed?.refreshToken && parsed?.user?.id ? parsed : null;
+    if (!parsed?.accessToken || !parsed?.refreshToken || !parsed?.user?.id) return null;
+    if (config && !sessionMatchesConfig(parsed, config)) {
+      localStorage.removeItem(SESSION_KEY);
+      return null;
+    }
+    return parsed;
   } catch { return null; }
 };
 
@@ -53,22 +99,21 @@ export const loadPendingSnapshot = (): DibachehSyncSnapshot | null => {
 };
 
 /** Parse magic-link tokens Supabase puts in the URL hash after email login. */
-export const sessionFromUrlHash = (): AuthSession | null => {
+export const sessionFromUrlHash = (config?: SupabaseConfig | null): AuthSession | null => {
   if (typeof window === 'undefined' || !window.location.hash.includes('access_token=')) return null;
   const params = new URLSearchParams(window.location.hash.slice(1));
   const accessToken = params.get('access_token');
   const refreshToken = params.get('refresh_token');
   if (!accessToken || !refreshToken) return null;
-  try {
-    const payload = JSON.parse(atob(accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { sub?: string; email?: string; exp?: number };
-    if (!payload.sub) return null;
-    return {
-      accessToken,
-      refreshToken,
-      expiresAt: payload.exp || Math.floor(Date.now() / 1000) + 3600,
-      user: { id: payload.sub, email: payload.email },
-    };
-  } catch { return null; }
+  const payload = decodeJwtPayload(accessToken);
+  if (!payload?.sub) return null;
+  const session: AuthSession = {
+    accessToken,
+    refreshToken,
+    expiresAt: payload.exp || Math.floor(Date.now() / 1000) + 3600,
+    user: { id: payload.sub, email: payload.email },
+  };
+  return !config || sessionMatchesConfig(session, config) ? session : null;
 };
 
 interface AuthResponse {
@@ -118,23 +163,55 @@ export const supabaseRequest = async <T>(config: SupabaseConfig, path: string, i
   return data;
 };
 
+export const isAuthError = (error: unknown): boolean => {
+  const err = error as SupabaseRequestError;
+  return err?.status === 401 || err?.status === 403
+    || ['invalid_grant', 'invalid_token', 'session_not_found', 'user_not_found'].includes(err?.code || '')
+    || /invalid.*(token|grant|session)|session.*(missing|not found|expired)|jwt expired/i.test(err?.message || '');
+};
+
+/** Ask GoTrue who this token belongs to; a localStorage value alone is not proof of login. */
+export const validateSession = async (config: SupabaseConfig, session: AuthSession): Promise<AuthSession> => {
+  if (!sessionMatchesConfig(session, config)) {
+    const error = new Error('نشست ذخیره‌شده مربوط به این پروژه نیست.') as SupabaseRequestError;
+    error.status = 401;
+    error.code = 'invalid_token';
+    throw error;
+  }
+  const user = await supabaseRequest<{ id: string; email?: string }>(
+    config,
+    '/auth/v1/user',
+    { method: 'GET' },
+    session.accessToken,
+  );
+  if (!user?.id || user.id !== session.user.id) {
+    const error = new Error('نشست کاربر در سرور پیدا نشد.') as SupabaseRequestError;
+    error.status = 401;
+    error.code = 'session_not_found';
+    throw error;
+  }
+  return { ...session, user: { id: user.id, email: user.email || session.user.email } };
+};
+
+const redirectQuery = (): string => `?redirect_to=${encodeURIComponent(window.location.origin)}`;
+
 export const signUp = async (config: SupabaseConfig, email: string, password: string): Promise<AuthSession | 'confirm-email'> => {
-  const data = await supabaseRequest<AuthResponse>(config, '/auth/v1/signup', {
+  const data = await supabaseRequest<AuthResponse>(config, `/auth/v1/signup${redirectQuery()}`, {
     method: 'POST',
-    body: JSON.stringify({ email, password, email_redirect_to: window.location.origin }),
+    body: JSON.stringify({ email: normalizeEmail(email), password }),
   });
   return data.access_token ? toSession(data) : 'confirm-email';
 };
 
 export const signInWithPassword = async (config: SupabaseConfig, email: string, password: string): Promise<AuthSession> =>
   toSession(await supabaseRequest<AuthResponse>(config, '/auth/v1/token?grant_type=password', {
-    method: 'POST', body: JSON.stringify({ email, password }),
+    method: 'POST', body: JSON.stringify({ email: normalizeEmail(email), password }),
   }));
 
 export const sendMagicLink = async (config: SupabaseConfig, email: string): Promise<void> => {
-  await supabaseRequest(config, '/auth/v1/otp', {
+  await supabaseRequest(config, `/auth/v1/otp${redirectQuery()}`, {
     method: 'POST',
-    body: JSON.stringify({ email, create_user: true, email_redirect_to: window.location.origin }),
+    body: JSON.stringify({ email: normalizeEmail(email), create_user: true }),
   });
 };
 

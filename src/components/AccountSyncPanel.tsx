@@ -42,8 +42,8 @@ export const AccountSyncPanel: React.FC<Props> = ({ account, card, onExportBacku
 
   const statusText = {
     disabled: '', guest: 'مهمان هستی؛ خواندن بدون حساب آزاد است.',
-    syncing: 'در حال همگام‌سازی…', synced: 'همگام شد ✅',
-    'offline-pending': 'آفلاین؛ تغییرات در صف ارسال است.', error: 'همگام‌سازی خطا دارد؛ اطلاعات محلی امن است.',
+    checking: 'در حال بررسی حساب…', syncing: 'در حال همگام‌سازی…', synced: 'همگام شد ✅',
+    'offline-pending': 'آفلاین؛ تغییرات در صف ارسال است.', error: 'همگام‌سازی فعلاً متوقف است؛ اطلاعات محلی امن است.',
   }[account.status];
 
   return (
