@@ -43,7 +43,7 @@ export const AccountSyncPanel: React.FC<Props> = ({ account, card, onExportBacku
   const statusText = {
     disabled: '', guest: 'مهمان هستی؛ خواندن بدون حساب آزاد است.',
     checking: 'در حال بررسی حساب…', syncing: 'در حال همگام‌سازی…', synced: 'همگام شد ✅',
-    'offline-pending': 'آفلاین؛ تغییرات در صف ارسال است.', error: 'همگام‌سازی فعلاً متوقف است؛ اطلاعات محلی امن است.',
+    manual: 'همگام‌سازی خودکار خاموش است؛ فقط دستی انجام می‌شود.', error: 'همگام‌سازی فعلاً متوقف است؛ اطلاعات محلی امن است.',
   }[account.status];
 
   return (
@@ -52,8 +52,8 @@ export const AccountSyncPanel: React.FC<Props> = ({ account, card, onExportBacku
       {account.session ? (
         <>
           <p className="text-xs leading-6 text-neutral-500 dark:text-neutral-400">
-            با <b dir="ltr">{account.session.user.email || 'حساب دیباچه'}</b> وارد شده‌ای. علاقه‌مندی‌ها، «باید بخوانم»، پیشرفت،
-            یادداشت‌ها، هایلایت‌ها، هدف روزانه و تم بین دستگاه‌هایت یکی می‌شود.
+            با <b dir="ltr">{account.session.user.email || 'حساب دیباچه'}</b> وارد شده‌ای. همگام‌سازی خودکار فعلاً خاموش است؛
+            اطلاعاتت در همین مرورگر می‌ماند و فقط با زدن دکمه زیر به حسابت منتقل می‌شود.
           </p>
           <p role="status" className="text-xs font-bold">{statusText}
             {account.lastSyncedAt && <span className="text-neutral-400 font-normal"> آخرین همگام‌سازی: {new Date(account.lastSyncedAt).toLocaleTimeString('fa-IR')}</span>}
@@ -62,7 +62,7 @@ export const AccountSyncPanel: React.FC<Props> = ({ account, card, onExportBacku
           <div className="flex flex-wrap gap-2">
             <button onClick={() => void account.syncNow()} disabled={account.status === 'syncing'}
               className="px-3 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50">
-              <RefreshCw className={`w-4 h-4 ${account.status === 'syncing' ? 'animate-spin' : ''}`} /> همگام کن
+              <RefreshCw className={`w-4 h-4 ${account.status === 'syncing' ? 'animate-spin' : ''}`} /> همگام‌سازی
             </button>
             <button onClick={onExportBackup} className="px-3 py-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-xs font-bold">دانلود اطلاعات من</button>
             <button onClick={() => void account.signOut()} className="px-3 py-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-xs font-bold flex items-center gap-1.5"><LogOut className="w-4 h-4" /> خروج</button>
@@ -84,8 +84,7 @@ export const AccountSyncPanel: React.FC<Props> = ({ account, card, onExportBacku
       ) : (
         <>
           <p className="text-xs leading-6 text-neutral-500 dark:text-neutral-400">
-            بدون حساب هم می‌توانی بخوانی. اگر حساب بسازی، اطلاعات همین مرورگر به حسابت منتقل می‌شود و پاک نمی‌شود؛
-            بعد در موبایل و کامپیوتر یکی می‌ماند.
+            بدون حساب هم می‌توانی بخوانی. اگر حساب بسازی، اطلاعات همین مرورگر پاک نمی‌شود؛ بعد از ورود، با دکمه همگام‌سازی دستی آن را به حسابت منتقل می‌کنی.
           </p>
           <div className="flex gap-1.5" role="tablist" aria-label="روش ورود">
             {([['signin', 'ورود'], ['signup', 'ساخت حساب'], ['magic', 'لینک ایمیلی']] as const).map(([id, label]) => (
@@ -106,7 +105,7 @@ export const AccountSyncPanel: React.FC<Props> = ({ account, card, onExportBacku
               </label>
             )}
             <button disabled={busy} className="px-4 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50">
-              <Mail className="w-4 h-4" /> {busy ? 'صبر کن…' : mode === 'signup' ? 'ساخت حساب و انتقال اطلاعاتم' : mode === 'magic' ? 'فرستادن لینک ورود' : 'ورود و همگام‌سازی'}
+              <Mail className="w-4 h-4" /> {busy ? 'صبر کن…' : mode === 'signup' ? 'ساخت حساب و انتقال اطلاعاتم' : mode === 'magic' ? 'فرستادن لینک ورود' : 'ورود'}
             </button>
           </form>
           {account.message && <p role="status" className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold p-3">{account.message}</p>}

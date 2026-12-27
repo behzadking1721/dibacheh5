@@ -139,9 +139,3 @@ export const snapshotHash = (snapshot: DibachehSyncSnapshot): string => {
   const { updatedAt: _ignored, ...rest } = snapshot;
   return JSON.stringify(rest);
 };
-
-/** 5s, 15s, 45s, 2m, then at most every 5m. Prevents a settings-page sync loop. */
-export const syncRetryDelayMs = (failureCount: number): number => {
-  const delays = [5_000, 15_000, 45_000, 120_000, 300_000];
-  return delays[Math.min(Math.max(failureCount, 1), delays.length) - 1];
-};

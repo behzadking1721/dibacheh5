@@ -258,7 +258,6 @@ export default function App() {
   }, []);
   const accountSync = useAccountSync({
     getSnapshot: getSyncSnapshot, applySnapshot: applySyncSnapshot,
-    dataVersion: JSON.stringify([bookStatesFromBooks(books), userStats, notes, highlights, recentSearches, reminderSettings, isDarkMode, profileVersion]),
   });
   const refreshCatalog = useCallback(async () => {
     const config = catalogConfig();

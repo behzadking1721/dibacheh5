@@ -5,9 +5,9 @@ import {
   sessionFromUrlHash, signInWithPassword, signOut, signUp, supabaseConfig,
   validateSession, type AuthSession,
 } from './supabase';
-import { mergeSnapshots, snapshotHash, syncRetryDelayMs, type DibachehSyncSnapshot } from './syncLogic';
+import { mergeSnapshots, snapshotHash, type DibachehSyncSnapshot } from './syncLogic';
 
-export type SyncStatus = 'disabled' | 'guest' | 'checking' | 'syncing' | 'synced' | 'offline-pending' | 'error';
+export type SyncStatus = 'disabled' | 'guest' | 'checking' | 'manual' | 'syncing' | 'synced' | 'error';
 
 export interface AccountSync {
   enabled: boolean;
@@ -27,8 +27,6 @@ export interface AccountSync {
 interface Options {
   getSnapshot: () => DibachehSyncSnapshot;
   applySnapshot: (snapshot: DibachehSyncSnapshot) => void;
-  /** Changes whenever local user data changes; triggers debounced push. */
-  dataVersion: string;
 }
 
 interface SyncOptions {
@@ -36,10 +34,8 @@ interface SyncOptions {
   force?: boolean;
 }
 
-export const useAccountSync = ({ getSnapshot, applySnapshot, dataVersion }: Options): AccountSync => {
-  // One stable config object. Recreating it on every render used to recreate
-  // runSync, retrigger the debounce effect after every status render, and —
-  // after any sync error — retry forever about every 1.5 seconds.
+export const useAccountSync = ({ getSnapshot, applySnapshot }: Options): AccountSync => {
+  // One stable config object; sync itself is manual-only below.
   const config = useMemo(() => supabaseConfig(), []);
   const [session, setSession] = useState<AuthSession | null>(() => (config ? loadSession(config) : null));
   const [status, setStatus] = useState<SyncStatus>(config ? (session ? 'checking' : 'guest') : 'disabled');
@@ -51,27 +47,16 @@ export const useAccountSync = ({ getSnapshot, applySnapshot, dataVersion }: Opti
   const lastHashRef = useRef('');
   const syncingRef = useRef(false);
   const validatedTokenRef = useRef('');
-  const failureCountRef = useRef(0);
-  const nextRetryAtRef = useRef(0);
-  const retryTimerRef = useRef<number | null>(null);
   const runSyncRef = useRef<(options?: SyncOptions) => Promise<void>>(async () => {});
 
-  const clearRetryTimer = useCallback(() => {
-    if (retryTimerRef.current !== null) window.clearTimeout(retryTimerRef.current);
-    retryTimerRef.current = null;
-  }, []);
-
   const clearInvalidSession = useCallback((text: string) => {
-    clearRetryTimer();
-    failureCountRef.current = 0;
-    nextRetryAtRef.current = 0;
     validatedTokenRef.current = '';
     saveSession(null);
     sessionRef.current = null;
     setSession(null);
     setStatus('guest');
     setMessage(text);
-  }, [clearRetryTimer]);
+  }, []);
 
   const ensureFresh = useCallback(async (current: AuthSession): Promise<AuthSession> => {
     if (!config) return current;
@@ -90,19 +75,8 @@ export const useAccountSync = ({ getSnapshot, applySnapshot, dataVersion }: Opti
     return active;
   }, [config]);
 
-  const scheduleRetry = useCallback((delayMs: number) => {
-    clearRetryTimer();
-    nextRetryAtRef.current = Date.now() + delayMs;
-    retryTimerRef.current = window.setTimeout(() => {
-      retryTimerRef.current = null;
-      nextRetryAtRef.current = 0;
-      void runSyncRef.current();
-    }, delayMs);
-  }, [clearRetryTimer]);
-
   const runSync = useCallback(async ({ initial = false, force = false }: SyncOptions = {}) => {
     if (!config || !sessionRef.current || syncingRef.current) return;
-    if (!force && Date.now() < nextRetryAtRef.current) return;
     syncingRef.current = true;
     setStatus(initial ? 'checking' : 'syncing');
     try {
@@ -113,82 +87,71 @@ export const useAccountSync = ({ getSnapshot, applySnapshot, dataVersion }: Opti
       if (snapshotHash(merged) !== snapshotHash(getRef.current())) applyRef.current(merged);
       await pushRemoteSnapshot(config, active, merged);
       savePendingSnapshot(null);
-      clearRetryTimer();
-      failureCountRef.current = 0;
-      nextRetryAtRef.current = 0;
       lastHashRef.current = snapshotHash(merged);
       setLastSyncedAt(new Date().toISOString());
       setStatus('synced');
-      setMessage(initial ? 'حسابت وصل شد و اطلاعات این مرورگر با ابر یکی شد.' : 'همه‌چیز همگام است.');
+      setMessage('همگام‌سازی دستی انجام شد؛ تا وقتی دوباره دکمه را نزنی، خودکار تکرار نمی‌شود.');
     } catch (error) {
       savePendingSnapshot(getRef.current());
       if (isAuthError(error)) {
         clearInvalidSession('نشست قبلی معتبر نبود و پاک شد؛ اطلاعات این مرورگر سر جایش است. دوباره با ایمیلت وارد شو.');
         return;
       }
-      failureCountRef.current += 1;
-      const delayMs = syncRetryDelayMs(failureCountRef.current);
-      scheduleRetry(delayMs);
-      const retryText = delayMs < 60_000
-        ? `${Math.round(delayMs / 1000).toLocaleString('fa-IR')} ثانیه دیگر`
-        : `${Math.round(delayMs / 60_000).toLocaleString('fa-IR')} دقیقه دیگر`;
-      setStatus(navigator.onLine ? 'error' : 'offline-pending');
+      setStatus('error');
       setMessage(navigator.onLine
-        ? `همگام‌سازی نشد: ${error instanceof Error ? error.message : 'خطای نامشخص'} اطلاعاتت در همین مرورگر امن است؛ تلاش بعدی ${retryText} است، نه پشت سر هم.`
-        : `آفلاینی؛ تغییراتت در صف ماند و تلاش بعدی ${retryText} است.`);
+        ? `همگام‌سازی دستی نشد: ${error instanceof Error ? error.message : 'خطای نامشخص'} اطلاعاتت در همین مرورگر امن است و تلاش خودکار انجام نمی‌شود.`
+        : 'آفلاینی؛ اطلاعاتت در همین مرورگر امن است. وقتی اینترنت وصل شد، خودت دکمه همگام‌سازی را بزن.');
     } finally {
       syncingRef.current = false;
     }
-  }, [clearInvalidSession, clearRetryTimer, config, ensureFresh, scheduleRetry]);
+  }, [clearInvalidSession, config, ensureFresh]);
   runSyncRef.current = runSync;
 
   // Magic-link return + validate any stored session before calling it login.
+  // IMPORTANT: no snapshot sync on mount. Sync is manual-only for now; the
+  // previous data-change effect could re-trigger itself after applySnapshot
+  // changed local state, producing a visible ~2 second sync loop.
   useEffect(() => {
     if (!config) return;
+    let cancelled = false;
     const fromHash = sessionFromUrlHash(config);
     if (fromHash) {
       saveSession(fromHash); setSession(fromHash); sessionRef.current = fromHash;
       history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
     }
-    if (sessionRef.current) void runSyncRef.current({ initial: true, force: true });
-    else setStatus('guest');
-    return clearRetryTimer;
-    // Run once on mount; runSync itself is stable and read through a ref.
+    const stored = sessionRef.current;
+    if (!stored) {
+      setStatus('guest');
+      return;
+    }
+    setStatus('checking');
+    void ensureFresh(stored)
+      .then(() => {
+        if (cancelled) return;
+        setStatus('manual');
+        setMessage('همگام‌سازی خودکار خاموش است؛ فقط وقتی دکمه «همگام‌سازی» را بزنی انجام می‌شود.');
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        if (isAuthError(error)) {
+          clearInvalidSession('نشست قبلی معتبر نبود و پاک شد؛ اطلاعات این مرورگر سر جایش است. دوباره با ایمیلت وارد شو.');
+        } else {
+          setStatus('manual');
+          setMessage('حسابت در این مرورگر هست؛ بررسی سرور کامل نشد و همگام‌سازی خودکار هم خاموش است.');
+        }
+      });
+    return () => { cancelled = true; };
+    // Run once on mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config]);
-
-  // Debounced push only when user data actually changes. Status/message
-  // renders and a new config object must not retrigger this effect.
-  useEffect(() => {
-    if (!config || !session) return;
-    if (snapshotHash(getRef.current()) === lastHashRef.current) return;
-    if (Date.now() < nextRetryAtRef.current) return;
-    savePendingSnapshot(getRef.current());
-    const timer = window.setTimeout(() => { void runSyncRef.current(); }, 1500);
-    return () => window.clearTimeout(timer);
-  }, [config, session?.user.id, dataVersion]);
-
-  useEffect(() => {
-    const onOnline = () => {
-      if (!loadPendingSnapshot()) return;
-      failureCountRef.current = 0;
-      nextRetryAtRef.current = 0;
-      clearRetryTimer();
-      void runSyncRef.current({ force: true });
-    };
-    window.addEventListener('online', onOnline);
-    return () => window.removeEventListener('online', onOnline);
-  }, [clearRetryTimer]);
 
   const adopt = async (next: AuthSession) => {
     if (!config) return;
     const validated = await validateSession(config, next);
     validatedTokenRef.current = validated.accessToken;
-    failureCountRef.current = 0;
-    nextRetryAtRef.current = 0;
-    clearRetryTimer();
     saveSession(validated); setSession(validated); sessionRef.current = validated;
-    await runSyncRef.current({ initial: true, force: true });
+    setStatus('manual');
+    setMessage('وارد شدی. همگام‌سازی خودکار خاموش است؛ برای انتقال اطلاعات، دکمه «همگام‌سازی» را بزن.');
   };
 
   return {
@@ -211,9 +174,6 @@ export const useAccountSync = ({ getSnapshot, applySnapshot, dataVersion }: Opti
     },
     signOut: async () => {
       if (config && sessionRef.current) await signOut(config, sessionRef.current);
-      clearRetryTimer();
-      failureCountRef.current = 0;
-      nextRetryAtRef.current = 0;
       validatedTokenRef.current = '';
       saveSession(null); setSession(null); sessionRef.current = null;
       setStatus('guest'); setMessage('از حساب بیرون آمدی؛ اطلاعاتت در همین مرورگر می‌ماند.');

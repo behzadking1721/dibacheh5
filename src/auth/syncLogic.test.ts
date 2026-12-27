@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { applyBookStates, bookStatesFromBooks, isSyncSnapshot, mergeSnapshots, syncRetryDelayMs, type DibachehSyncSnapshot } from './syncLogic';
+import { applyBookStates, bookStatesFromBooks, isSyncSnapshot, mergeSnapshots, type DibachehSyncSnapshot } from './syncLogic';
 import type { Book, UserStats } from '../types';
 
 const stats = (over: Partial<UserStats> = {}): UserStats => ({
@@ -48,8 +48,4 @@ describe('dibacheh sync merge', () => {
     expect(isSyncSnapshot({ app: 'other' })).toBe(false);
   });
 
-  test('sync retries back off instead of looping every debounce', () => {
-    expect([1, 2, 3, 4, 5, 20].map(syncRetryDelayMs))
-      .toEqual([5_000, 15_000, 45_000, 120_000, 300_000, 300_000]);
-  });
 });
