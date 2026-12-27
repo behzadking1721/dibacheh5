@@ -1,8 +1,5 @@
-node_modules/
-build/
-dist/
-coverage/
-.DS_Store
-*.log
-.env*
-!.env.example
+node_modules
+dist
+public/icon-192.png
+public/icon-512.png
+public/apple-touch-icon.png

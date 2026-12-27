@@ -56,6 +56,22 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
   const [activeTab, setActiveTab] = useState<'summary' | 'chapters' | 'reviews' | 'info'>('summary');
   const [copySuccess, setCopySuccess] = useState(false);
 
+  // Fresh tab per book, Escape to close, lock background scroll
+  useEffect(() => {
+    if (!isOpen) return;
+    setActiveTab('summary');
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [isOpen, book?.id, onClose]);
+
   // Dynamic SEO metadata injection for the specific book
   useEffect(() => {
     if (!isOpen || !book) return;
@@ -127,18 +143,30 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
           url: shareUrl,
         });
         return;
-      } catch {
-        // Fallback to clipboard
+      } catch (err) {
+        // User cancelled the share sheet: do not silently copy instead.
+        if (err instanceof DOMException && err.name === 'AbortError') return;
       }
     }
-    await navigator.clipboard.writeText(shareUrl);
-    setCopySuccess(true);
-    setTimeout(() => setCopySuccess(false), 2500);
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopySuccess(true);
+      setTimeout(() => setCopySuccess(false), 2500);
+    } catch {
+      window.prompt('لینک کتاب را کپی کنید:', shareUrl);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-200">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`خلاصه کتاب ${book.title}`}
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-200"
+    >
       <div
+        onClick={(e) => e.stopPropagation()}
         className={`relative w-full max-w-xl max-h-[92vh] flex flex-col rounded-3xl shadow-2xl border overflow-hidden ${
           isDarkMode
             ? 'bg-neutral-900 border-neutral-800 text-white'

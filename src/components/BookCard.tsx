@@ -25,7 +25,16 @@ export const BookCard: React.FC<BookCardProps> = ({
 
   return (
     <div
+      role="button"
+      tabIndex={0}
+      aria-label={`مشاهده خلاصه کتاب ${book.title}`}
       onClick={() => onSelect(book)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect(book);
+        }
+      }}
       className={`group relative rounded-2xl p-3.5 sm:p-4 border transition-all duration-200 cursor-pointer flex gap-3.5 hover:shadow-lg active:scale-[0.99] ${
         isDarkMode
           ? 'bg-neutral-800/90 border-neutral-700/70 hover:border-neutral-600 shadow-neutral-950/20'

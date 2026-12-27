@@ -1,25 +1,23 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense, lazy } from 'react';
 import { initialBooks, categories, initialUserStats } from './data/sampleBooks';
-import { initialAds } from './data/sampleAds';
-import { Book, TabType, SortOption, Highlight, Note, UserStats, AdItem, DailyReminderSettings } from './types';
+import { Book, TabType, SortOption, Highlight, Note, UserStats, DailyReminderSettings } from './types';
 import { Header } from './components/Header';
 import { FilterBar } from './components/FilterBar';
 import { BookCard } from './components/BookCard';
-import { BookDetailsModal } from './components/BookDetailsModal';
-import { ReaderModal } from './components/ReaderModal';
+const BookDetailsModal = lazy(() => import('./components/BookDetailsModal').then((m) => ({ default: m.BookDetailsModal })));
+const ReaderModal = lazy(() => import('./components/ReaderModal').then((m) => ({ default: m.ReaderModal })));
 import { BookOfDayBanner } from './components/BookOfDayBanner';
 import { BookCuratedSections } from './components/BookCuratedSections';
-import { SmartRecommendationsSection } from './components/SmartRecommendationsSection';
+const SmartRecommendationsSection = lazy(() => import('./components/SmartRecommendationsSection').then((m) => ({ default: m.SmartRecommendationsSection })));
 import { GamificationBanner } from './components/GamificationBanner';
-import { ChallengesModal } from './components/ChallengesModal';
-import { NotesHighlightsView } from './components/NotesHighlightsView';
-import { UserProfileView } from './components/UserProfileView';
-import { AdminDashboardView } from './components/AdminDashboardView';
-import { AdBanner } from './components/AdBanner';
+const ChallengesModal = lazy(() => import('./components/ChallengesModal').then((m) => ({ default: m.ChallengesModal })));
+const NotesHighlightsView = lazy(() => import('./components/NotesHighlightsView').then((m) => ({ default: m.NotesHighlightsView })));
+const UserProfileView = lazy(() => import('./components/UserProfileView').then((m) => ({ default: m.UserProfileView })));
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { DailyReminderModal } from './components/DailyReminderModal';
+const DailyReminderModal = lazy(() => import('./components/DailyReminderModal').then((m) => ({ default: m.DailyReminderModal })));
 import { ReminderToast } from './components/ReminderToast';
 import { playReminderChime, triggerBrowserNotification } from './utils/notificationSound';
+import { localDateKey, matchesSearch as matchesSearchBook, mergeCatalog, safeParse } from './utils/bookLogic';
 import { RotateCcw, BookOpen, HardDriveDownload, Sparkles } from 'lucide-react';
 
 const Storage = {
@@ -39,102 +37,29 @@ const Storage = {
   },
 };
 
-const initialSampleHighlights: Highlight[] = [
-  {
-    id: 'hl-1',
-    bookId: 1,
-    bookTitle: 'عادات اتمی',
-    chapterTitle: 'فصل اول: قدرت شگفت‌انگیز عادات کوچک',
-    text: 'اگر هر روز فقط ۱ درصد بهتر شوید، در پایان یک سال ۳۷ برابر رشد خواهید کرد.',
-    color: 'yellow',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'hl-2',
-    bookId: 1,
-    bookTitle: 'عادات اتمی',
-    chapterTitle: 'فصل دوم: تغییر هویت به جای تغییر نتیجه',
-    text: 'هر کنش و عادتی که در طول روز انجام می‌دهید، در واقع رأیی است که به هویت آینده خود می‌دهید.',
-    color: 'green',
-    createdAt: new Date().toISOString(),
-  },
-];
+const SAMPLE_HIGHLIGHT_IDS = new Set(['hl-1', 'hl-2']);
 
-const initialSampleNotes: Note[] = [
-  {
-    id: 'nt-1',
-    bookId: 1,
-    bookTitle: 'عادات اتمی',
-    chapterTitle: 'فصل اول: قدرت شگفت‌انگیز عادات کوچک',
-    text: 'قانون اثر مرکب در زندگی کاری من: روزانه ۲۰ دقیقه تمرکز عمیق و مطالعه مستمر نتایج بزرگی خلق می‌کند.',
-    createdAt: new Date().toISOString(),
-  },
-];
+const SAMPLE_NOTE_IDS = new Set(['nt-1']);
 
 export default function App() {
-  const [books, setBooks] = useState<Book[]>(() => {
-    const saved = Storage.getItem('books');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        // Ensure all books have free access and downloaded boolean
-        return parsed.map((b: Book) => ({
-          ...b,
-          isPurchased: true,
-          price: 0,
-          isDownloaded: b.isDownloaded || false,
-        }));
-      } catch {
-        // ignore
-      }
-    }
-    return initialBooks.map((b) => ({
-      ...b,
-      isPurchased: true,
-      price: 0,
-      isDownloaded: b.id === 1, // sample downloaded
-    }));
-  });
+  const [books, setBooks] = useState<Book[]>(() =>
+    mergeCatalog(initialBooks, safeParse<unknown>(Storage.getItem('books'), null)),
+  );
 
-  const [ads, setAds] = useState<AdItem[]>(() => {
-    // Sample/sponsor ads are intentionally disabled in the public release.
-    return initialAds.map((ad) => ({ ...ad, active: false }));
-  });
 
   const [userStats, setUserStats] = useState<UserStats>(() => {
-    const saved = Storage.getItem('userStats');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {
-        return initialUserStats;
-      }
-    }
-    return initialUserStats;
+    const saved = safeParse<Partial<UserStats> | null>(Storage.getItem('userStats'), null);
+    return saved && typeof saved === 'object' ? { ...initialUserStats, ...saved } : initialUserStats;
   });
 
   const [highlights, setHighlights] = useState<Highlight[]>(() => {
-    const saved = Storage.getItem('highlights');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {
-        return initialSampleHighlights;
-      }
-    }
-    return initialSampleHighlights;
+    const saved = safeParse<Highlight[]>(Storage.getItem('highlights'), []);
+    return Array.isArray(saved) ? saved.filter((h) => !SAMPLE_HIGHLIGHT_IDS.has(h.id)) : [];
   });
 
   const [notes, setNotes] = useState<Note[]>(() => {
-    const saved = Storage.getItem('notes');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {
-        return initialSampleNotes;
-      }
-    }
-    return initialSampleNotes;
+    const saved = safeParse<Note[]>(Storage.getItem('notes'), []);
+    return Array.isArray(saved) ? saved.filter((n) => !SAMPLE_NOTE_IDS.has(n.id)) : [];
   });
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -143,7 +68,8 @@ export default function App() {
   const [showModal, setShowModal] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
     const saved = Storage.getItem('darkMode');
-    return saved ? JSON.parse(saved) : false;
+    if (saved !== null) return safeParse<boolean>(saved, false);
+    return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
   });
 
   const [currentTab, setCurrentTab] = useState<TabType>('home');
@@ -154,8 +80,8 @@ export default function App() {
   const [showFilterPanel, setShowFilterPanel] = useState(false);
 
   const [recentSearches, setRecentSearches] = useState<string[]>(() => {
-    const saved = Storage.getItem('recentSearches');
-    return saved ? JSON.parse(saved) : ['عادات اتمی', 'روان‌شناسی', 'کانمن'];
+    const saved = safeParse<string[]>(Storage.getItem('recentSearches'), []);
+    return Array.isArray(saved) ? saved.filter((q) => typeof q === 'string') : [];
   });
 
   const [readerVisible, setReaderVisible] = useState(false);
@@ -166,20 +92,14 @@ export default function App() {
 
   // Daily Reading Reminder State
   const [reminderSettings, setReminderSettings] = useState<DailyReminderSettings>(() => {
-    const saved = Storage.getItem('reading_reminder_settings');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {
-        // ignore
-      }
-    }
+    const saved = safeParse<DailyReminderSettings | null>(Storage.getItem('reading_reminder_settings'), null);
+    if (saved && typeof saved === 'object' && typeof saved.time === 'string') return saved;
     const initialPush =
       typeof window !== 'undefined' && 'Notification' in window
         ? (Notification.permission as 'default' | 'granted' | 'denied')
         : 'default';
     return {
-      enabled: true,
+      enabled: false,
       time: '20:30',
       soundEnabled: true,
       pushPermission: initialPush,
@@ -230,7 +150,7 @@ export default function App() {
       },
     });
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = localDateKey();
     const updated = {
       ...reminderSettings,
       lastNotifiedDate: todayStr,
@@ -256,7 +176,7 @@ export default function App() {
       const hours = String(now.getHours()).padStart(2, '0');
       const minutes = String(now.getMinutes()).padStart(2, '0');
       const currentTime = `${hours}:${minutes}`;
-      const todayStr = now.toISOString().split('T')[0];
+      const todayStr = localDateKey(now);
 
       if (
         currentTime === reminderSettings.time &&
@@ -281,23 +201,24 @@ export default function App() {
     }
   }, [isDarkMode]);
 
-  // Handle URL hash for Direct Book Sharing & SEO (e.g. #book-1)
+  // Handle URL hash for Direct Book Sharing (e.g. #book-1).
+  // Runs on mount/hashchange only, so book updates never reopen the modal.
+  const booksRef = useRef(books);
+  booksRef.current = books;
   useEffect(() => {
     const checkHash = () => {
-      const hash = window.location.hash;
-      if (hash.startsWith('#book-')) {
-        const bookId = parseInt(hash.replace('#book-', ''), 10);
-        const target = books.find((b) => b.id === bookId);
-        if (target) {
-          setSelectedBook(target);
-          setShowModal(true);
-        }
+      const match = window.location.hash.match(/^#book-(\d+)$/);
+      if (!match) return;
+      const target = booksRef.current.find((b) => b.id === Number(match[1]));
+      if (target) {
+        setSelectedBook(target);
+        setShowModal(true);
       }
     };
     checkHash();
     window.addEventListener('hashchange', checkHash);
     return () => window.removeEventListener('hashchange', checkHash);
-  }, [books]);
+  }, []);
 
   // Persist helpers
   const persistBooks = (updatedBooks: Book[]) => {
@@ -305,15 +226,15 @@ export default function App() {
     Storage.setItem('books', JSON.stringify(updatedBooks));
   };
 
-  const persistAds = (updatedAds: AdItem[]) => {
-    setAds(updatedAds);
-    Storage.setItem('app_ads', JSON.stringify(updatedAds));
-  };
 
   const persistStats = (updatedStats: UserStats) => {
     setUserStats(updatedStats);
-    Storage.setItem('userStats', JSON.stringify(updatedStats));
   };
+
+  // Persist stats outside state updaters (updaters must stay pure).
+  useEffect(() => {
+    Storage.setItem('userStats', JSON.stringify(userStats));
+  }, [userStats]);
 
   const persistHighlights = (updatedHighlights: Highlight[]) => {
     setHighlights(updatedHighlights);
@@ -357,23 +278,27 @@ export default function App() {
   };
 
   // Gamification: Add reading minutes and award XP
-  const handleLogReadingMinutes = (mins: number) => {
+  const handleLogReadingMinutes = useCallback((mins: number) => {
     setUserStats((prev) => {
-      const newMinutes = prev.todayMinutesRead + mins;
-      const addedXp = mins * 5;
-      const newXp = prev.xpPoints + addedXp;
-      const newLevel = Math.floor(newXp / 150) + 1;
-
-      const updated = {
+      const today = localDateKey();
+      const isNewDay = prev.lastReadDate !== today;
+      const yesterday = localDateKey(new Date(Date.now() - 86400000));
+      const streakDays = isNewDay
+        ? prev.lastReadDate === yesterday
+          ? prev.streakDays + 1
+          : 1
+        : Math.max(prev.streakDays, 1);
+      const xpPoints = prev.xpPoints + mins * 5;
+      return {
         ...prev,
-        todayMinutesRead: newMinutes,
-        xpPoints: newXp,
-        level: newLevel,
+        todayMinutesRead: (isNewDay ? 0 : prev.todayMinutesRead) + mins,
+        xpPoints,
+        level: Math.floor(xpPoints / 150) + 1,
+        streakDays,
+        lastReadDate: today,
       };
-      persistStats(updated);
-      return updated;
     });
-  };
+  }, []);
 
   // Update Daily goal
   const handleUpdateDailyGoal = (minutes: number) => {
@@ -399,11 +324,11 @@ export default function App() {
   // Toggle read status + XP award
   const toggleRead = (bookId: number, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    let becameCompleted = false;
+    let completionDelta = 0;
     const updated = books.map((b) => {
       if (b.id === bookId) {
         const nextRead = !b.isRead;
-        if (nextRead) becameCompleted = true;
+        completionDelta = nextRead ? 1 : -1;
         return {
           ...b,
           isRead: nextRead,
@@ -414,18 +339,15 @@ export default function App() {
     });
     persistBooks(updated);
 
-    if (becameCompleted) {
+    if (completionDelta !== 0) {
       setUserStats((prev) => {
-        const newCompleted = prev.completedBooksThisMonth + 1;
-        const newXp = prev.xpPoints + 50;
-        const updatedStats = {
+        const newXp = Math.max(0, prev.xpPoints + completionDelta * 50);
+        return {
           ...prev,
-          completedBooksThisMonth: newCompleted,
+          completedBooksThisMonth: Math.max(0, prev.completedBooksThisMonth + completionDelta),
           xpPoints: newXp,
           level: Math.floor(newXp / 150) + 1,
         };
-        persistStats(updatedStats);
-        return updatedStats;
       });
     }
 
@@ -530,6 +452,9 @@ export default function App() {
 
   // Open in-app reader (100% Free)
   const handleOpenReader = (book: Book) => {
+    if (window.location.hash.startsWith('#book-')) {
+      history.replaceState(null, '', window.location.pathname);
+    }
     setReaderBook(book);
     setReaderVisible(true);
     setShowModal(false);
@@ -544,7 +469,7 @@ export default function App() {
         if (isNowFinished) completedNow = true;
         return {
           ...b,
-          progress: progressValue,
+          progress: Math.max(b.progress || 0, Math.min(1, progressValue)),
           isRead: isNowFinished ? true : b.isRead,
         };
       }
@@ -554,20 +479,25 @@ export default function App() {
 
     if (completedNow) {
       setUserStats((prev) => {
-        const newStats = {
+        const xpPoints = prev.xpPoints + 50;
+        return {
           ...prev,
           completedBooksThisMonth: prev.completedBooksThisMonth + 1,
-          xpPoints: prev.xpPoints + 50,
-          level: Math.floor((prev.xpPoints + 50) / 150) + 1,
+          xpPoints,
+          level: Math.floor(xpPoints / 150) + 1,
         };
-        persistStats(newStats);
-        return newStats;
       });
     }
 
     if (readerBook?.id === bookId) {
       setReaderBook((prev) =>
-        prev ? { ...prev, progress: progressValue, isRead: progressValue >= 0.98 } : null
+        prev
+          ? {
+              ...prev,
+              progress: Math.max(prev.progress || 0, Math.min(1, progressValue)),
+              isRead: prev.isRead || progressValue >= 0.98,
+            }
+          : null
       );
     }
   };
@@ -634,54 +564,21 @@ export default function App() {
     setSortBy((prev) => (prev === 'title' ? 'rating' : prev === 'rating' ? 'year' : 'title'));
   };
 
-  // Admin Actions
-  const handleAddBook = (newBook: Book) => {
-    const updated = [newBook, ...books];
-    persistBooks(updated);
-  };
-
-  const handleUpdateBook = (updatedBook: Book) => {
-    const updated = books.map((b) => (b.id === updatedBook.id ? updatedBook : b));
-    persistBooks(updated);
-  };
-
-  const handleDeleteBook = (bookId: number) => {
-    const updated = books.filter((b) => b.id !== bookId);
-    persistBooks(updated);
-  };
-
-  const handleSetBookOfDay = (bookId: number) => {
-    const updated = books.map((b) => ({
-      ...b,
-      isBookOfDay: b.id === bookId,
-    }));
-    persistBooks(updated);
-  };
-
-  const handleToggleAd = (adId: string) => {
-    const updated = ads.map((a) => (a.id === adId ? { ...a, active: !a.active } : a));
-    persistAds(updated);
-  };
-
-  const handleUpdateAd = (updatedAd: AdItem) => {
-    const updated = ads.map((a) => (a.id === updatedAd.id ? updatedAd : a));
-    persistAds(updated);
-  };
-
-  // Reset demo books
+  // Reset local data
   const handleResetData = () => {
     if (window.confirm('آیا مایل به بازنشانی اطلاعات ذخیره‌شده در این مرورگر هستید؟')) {
-      const reset = initialBooks.map((b) => ({
-        ...b,
-        isPurchased: true,
-        price: 0,
-        isDownloaded: b.id === 1,
-      }));
-      persistBooks(reset);
-      persistAds(initialAds);
+      persistBooks(mergeCatalog(initialBooks, null));
       persistStats(initialUserStats);
-      persistHighlights(initialSampleHighlights);
-      persistNotes(initialSampleNotes);
+      persistHighlights([]);
+      persistNotes([]);
+      setRecentSearches([]);
+      Storage.setItem('recentSearches', JSON.stringify([]));
+      try {
+        localStorage.removeItem('user_profile');
+        localStorage.removeItem('app_ads');
+      } catch {
+        // ignore
+      }
     }
   };
 
@@ -693,12 +590,7 @@ export default function App() {
   // Filtered and sorted books
   const filteredBooks = useMemo(() => {
     const filtered = books.filter((book) => {
-      const q = searchQuery.toLowerCase().trim();
-      const matchesSearch =
-        !q ||
-        book.title.toLowerCase().includes(q) ||
-        book.author.toLowerCase().includes(q) ||
-        book.summary.toLowerCase().includes(q);
+      const matchesSearch = matchesSearchBook(book, searchQuery);
 
       const matchesCategory = selectedCategory === 'همه' || book.category === selectedCategory;
       const matchesRating = book.rating >= minRating;
@@ -731,9 +623,9 @@ export default function App() {
   const totalRead = books.filter((b) => b.isRead).length;
   const totalDownloaded = books.filter((b) => b.isDownloaded).length;
   const totalWantToRead = books.filter((b) => b.isWantToRead).length;
-  const activeAd = ads.find((a) => a.active);
 
   return (
+    <Suspense fallback={null}>
     <div
       className={`min-h-screen transition-colors duration-200 ${
         isDarkMode ? 'bg-neutral-950 text-neutral-100' : 'bg-neutral-100 text-neutral-900'
@@ -763,7 +655,7 @@ export default function App() {
         />
 
         {/* Gamification & Daily Goal Bar (Shown on Home and reading tabs) */}
-        {currentTab !== 'admin' && currentTab !== 'profile' && (
+        {currentTab !== 'profile' && (
           <div className="pt-3">
             <GamificationBanner
               stats={userStats}
@@ -771,11 +663,6 @@ export default function App() {
               isDarkMode={isDarkMode}
             />
           </div>
-        )}
-
-        {/* Sponsor Ad Banner (Compact Top) */}
-        {activeAd && currentTab === 'home' && !searchQuery && (
-          <AdBanner ad={activeAd} variant="compact" isDarkMode={isDarkMode} />
         )}
 
         {/* Render Views Based on Tab */}
@@ -793,18 +680,6 @@ export default function App() {
             onToggleWantToRead={toggleWantToRead}
             dailyReminderSettings={reminderSettings}
             onOpenDailyReminder={() => setShowReminderModal(true)}
-            isDarkMode={isDarkMode}
-          />
-        ) : currentTab === 'admin' ? (
-          <AdminDashboardView
-            books={books}
-            ads={ads}
-            onAddBook={handleAddBook}
-            onUpdateBook={handleUpdateBook}
-            onDeleteBook={handleDeleteBook}
-            onSetBookOfDay={handleSetBookOfDay}
-            onToggleAd={handleToggleAd}
-            onUpdateAd={handleUpdateAd}
             isDarkMode={isDarkMode}
           />
         ) : (
@@ -942,11 +817,6 @@ export default function App() {
                     ))}
                   </div>
 
-                  {/* Mid-feed In-Feed Ad Banner */}
-                  {ads[1] && ads[1].active && currentTab === 'home' && (
-                    <AdBanner ad={ads[1]} variant="infeed" isDarkMode={isDarkMode} />
-                  )}
-
                   {/* Rest of the books */}
                   {filteredBooks.length > 4 && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1061,6 +931,7 @@ export default function App() {
             setShowModal(true);
           }}
           onToggleWantToRead={(id) => toggleWantToRead(id)}
+          isDarkMode={isDarkMode}
         />
 
         {/* Challenges & Daily Goals Modal */}
@@ -1101,5 +972,6 @@ export default function App() {
         />
       </div>
     </div>
+    </Suspense>
   );
 }

@@ -34,6 +34,7 @@ interface ReaderModalProps {
   onLogReadingMinutes?: (minutes: number) => void;
   onSelectRelatedBook?: (book: Book) => void;
   onToggleWantToRead?: (id: number) => void;
+  isDarkMode?: boolean;
 }
 
 export const ReaderModal: React.FC<ReaderModalProps> = ({
@@ -51,10 +52,45 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({
   onLogReadingMinutes,
   onSelectRelatedBook,
   onToggleWantToRead,
+  isDarkMode = false,
 }) => {
   const [currentChapterIndex, setCurrentChapterIndex] = useState(0);
-  const [fontSize, setFontSize] = useState<'sm' | 'base' | 'lg'>('base');
-  const [readerTheme, setReaderTheme] = useState<ReaderTheme>('light');
+  const [fontSize, setFontSize] = useState<'sm' | 'base' | 'lg'>(() => {
+    try {
+      const saved = localStorage.getItem('reader_font_size');
+      return saved === 'sm' || saved === 'lg' ? saved : 'base';
+    } catch {
+      return 'base';
+    }
+  });
+  const [readerTheme, setReaderTheme] = useState<ReaderTheme>(() => {
+    try {
+      const saved = localStorage.getItem('reader_theme') as ReaderTheme | null;
+      if (saved && ['light', 'yellow', 'sepia', 'dark', 'amoled'].includes(saved)) return saved;
+    } catch {
+      // ignore
+    }
+    return isDarkMode ? 'dark' : 'light';
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('reader_font_size', fontSize);
+      localStorage.setItem('reader_theme', readerTheme);
+    } catch {
+      // ignore
+    }
+  }, [fontSize, readerTheme]);
+
+  // Lock background scroll while reading
+  useEffect(() => {
+    if (!isOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [isOpen]);
   const [progress, setProgress] = useState(0);
   const [showInfoBanner, setShowInfoBanner] = useState(false);
   const [showNotesDrawer, setShowNotesDrawer] = useState(false);
@@ -71,13 +107,14 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({
   // Handle escape key and arrow navigation in Zen mode
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isZenMode) {
-        setIsZenMode(false);
+      if (e.key === 'Escape') {
+        if (isZenMode) setIsZenMode(false);
+        else if (isOpen) onClose(progress);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isZenMode]);
+  }, [isZenMode, isOpen, onClose, progress]);
 
   const toggleZenMode = () => {
     const next = !isZenMode;
@@ -109,7 +146,7 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({
   useEffect(() => {
     if (isOpen && onLogReadingMinutes) {
       readingTimerRef.current = setInterval(() => {
-        onLogReadingMinutes(1);
+        if (document.visibilityState === 'visible') onLogReadingMinutes(1);
       }, 60000);
     }
     return () => {
@@ -157,7 +194,7 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({
     if (currentChapterIndex < chapters.length - 1) {
       const nextIndex = currentChapterIndex + 1;
       setCurrentChapterIndex(nextIndex);
-      const newProgress = Math.min(1, Math.round(((nextIndex + 1) / chapters.length) * 100) / 100);
+      const newProgress = Math.max(progress, Math.round((nextIndex / chapters.length) * 100) / 100);
       setProgress(newProgress);
       onSaveProgress(book.id, newProgress);
       if (contentRef.current) contentRef.current.scrollTop = 0;
@@ -172,9 +209,8 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({
     if (currentChapterIndex > 0) {
       const prevIndex = currentChapterIndex - 1;
       setCurrentChapterIndex(prevIndex);
-      const newProgress = Math.round((prevIndex / chapters.length) * 100) / 100;
-      setProgress(newProgress);
-      onSaveProgress(book.id, newProgress);
+      // Going back to re-read must not erase saved progress.
+      setProgress((prev) => Math.max(prev, Math.round((prevIndex / chapters.length) * 100) / 100));
       if (contentRef.current) contentRef.current.scrollTop = 0;
     }
     setSelectionPosition(null);
@@ -634,6 +670,7 @@ export const ReaderModal: React.FC<ReaderModalProps> = ({
           <div
             ref={contentRef}
             onMouseUp={handleMouseUp}
+            onTouchEnd={handleMouseUp}
             className={`flex-1 overflow-y-auto ${
               isZenMode ? 'px-6 sm:px-16 py-12 sm:py-16' : 'px-6 sm:px-10 py-6 sm:py-8'
             } space-y-6 transition-all duration-300`}
