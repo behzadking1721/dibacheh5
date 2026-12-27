@@ -18,6 +18,7 @@ import {
   Award,
   Bookmark,
 } from 'lucide-react';
+import { BookCover } from './BookCover';
 
 interface BookDetailsModalProps {
   book: Book | null;
@@ -261,12 +262,7 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
           {/* Top Hero Presentation */}
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 text-center sm:text-right">
             <div className="relative w-32 h-44 sm:w-36 sm:h-48 rounded-2xl overflow-hidden shadow-xl shrink-0 border border-neutral-200 dark:border-neutral-700">
-              <img
-                src={book.cover}
-                alt={book.title}
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
-              />
+              <BookCover book={book} className="w-full h-full" />
               {book.isBookOfDay && (
                 <div className="absolute top-2 right-2 px-2 py-0.5 bg-amber-500 text-white rounded-full text-[10px] font-bold shadow-md">
                   کتاب روز ★
@@ -374,7 +370,7 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
                 <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/50 p-3"><div className="font-black text-amber-700 dark:text-amber-300">{book.readTime}</div><div className="text-[10px] text-neutral-500 mt-0.5">زمان خواندن</div></div>
               </div>
               <p className="rounded-2xl border border-neutral-200/70 dark:border-neutral-800 p-3 text-xs leading-relaxed text-neutral-600 dark:text-neutral-300">
-                اگر به <b>{book.category}</b> علاقه داری و می‌خواهی ایده اصلی کتاب را سریع بگیری، این خلاصه برای توست.
+                <b>برای چه کسی مناسب است؟</b> {book.suitableFor || `اگر به ${book.category} علاقه داری و می‌خواهی ایده اصلی کتاب را سریع بگیری، این خلاصه برای توست.`}
               </p>
               <div>
                 <h4 className="text-sm font-bold mb-2 flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
@@ -384,6 +380,7 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
                 <p className="text-xs sm:text-sm leading-relaxed text-neutral-700 dark:text-neutral-300 text-justify">
                   {book.summary}
                 </p>
+                {book.mainIdea && <p className="mt-3 rounded-2xl bg-blue-50 dark:bg-blue-950/40 p-3 text-xs sm:text-sm leading-relaxed text-neutral-700 dark:text-neutral-200"><b>ایده اصلی:</b> {book.mainIdea}</p>}
               </div>
 
               <div>
@@ -405,6 +402,19 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
                   ))}
                 </ul>
               </div>
+              {!!book.practicalActions?.length && (
+                <div>
+                  <h4 className="text-sm font-bold mb-2.5 text-emerald-600 dark:text-emerald-400">از امروز چه کار کنم؟</h4>
+                  <ul className="space-y-2">
+                    {book.practicalActions.map((action, index) => (
+                      <li key={index} className="flex items-start gap-2 text-xs sm:text-sm leading-normal p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/50">
+                        <span className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-[11px] shrink-0 mt-0.5">{index + 1}</span>
+                        <span>{action}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           )}
 
@@ -457,6 +467,7 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
                   <div>
                     <span className="text-neutral-400">نویسنده:</span> {book.author}
                   </div>
+                  {book.originalTitle && <div><span className="text-neutral-400">نام اصلی:</span> <span dir="ltr">{book.originalTitle}</span></div>}
                   <div>
                     <span className="text-neutral-400">دسته‌بندی:</span> {book.category}
                   </div>

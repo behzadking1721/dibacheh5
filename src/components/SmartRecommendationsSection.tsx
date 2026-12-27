@@ -15,6 +15,7 @@ import {
   Layers,
   Info
 } from 'lucide-react';
+import { BookCover } from './BookCover';
 
 interface SmartRecommendationsSectionProps {
   books: Book[];
@@ -364,13 +365,7 @@ export const SmartRecommendationsSection: React.FC<SmartRecommendationsSectionPr
               <div>
                 {/* Book Cover with Top Match Badge */}
                 <div className="relative w-full h-48 sm:h-52 rounded-xl overflow-hidden shadow-xs mb-2.5 bg-neutral-200 dark:bg-neutral-700">
-                  <img
-                    src={book.cover}
-                    alt={book.title}
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
+                  <BookCover book={book} className="w-full h-full  transition-transform duration-300 group-hover:scale-105" />
 
                   {/* Dynamic Match Score Badge */}
                   <div className="absolute top-2 right-2 flex flex-col gap-1 items-start">

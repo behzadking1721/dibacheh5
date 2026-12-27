@@ -59,7 +59,11 @@ export interface Book {
   progress: number; // 0 to 1
   epubUrl?: string;
   summary: string;
+  originalTitle?: string;
+  mainIdea?: string;
   keyPoints: string[];
+  practicalActions?: string[];
+  suitableFor?: string;
   chapters?: Chapter[];
   isBookOfDay?: boolean;
   downloadsCount?: number;

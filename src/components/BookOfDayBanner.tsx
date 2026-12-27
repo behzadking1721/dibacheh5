@@ -1,6 +1,7 @@
 import React from 'react';
 import { Book } from '../types';
 import { Sparkles, Clock, BookOpen, ChevronLeft, ListChecks } from 'lucide-react';
+import { BookCover } from './BookCover';
 
 interface BookOfDayBannerProps {
   book: Book;
@@ -32,12 +33,7 @@ export const BookOfDayBanner: React.FC<BookOfDayBannerProps> = ({
           onClick={() => onSelect(book)}
           className="relative shrink-0 w-24 sm:w-28 h-36 sm:h-40 rounded-2xl overflow-hidden shadow-lg cursor-pointer group"
         >
-          <img
-            src={book.cover}
-            alt={book.title}
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-          />
+          <BookCover book={book} className="w-full h-full  transition-transform duration-300 group-hover:scale-105" />
           <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold shadow-md flex items-center gap-1">
             <Sparkles className="w-3 h-3" />
             <span>پیشنهاد امروز</span>

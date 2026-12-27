@@ -1,6 +1,7 @@
 import React from 'react';
 import { Book } from '../types';
 import { BookOpen, ChevronLeft } from 'lucide-react';
+import { BookCover } from './BookCover';
 
 interface Props {
   books: Book[];
@@ -35,7 +36,7 @@ export const ContinueReadingSection: React.FC<Props> = ({ books, onOpenReader, o
           return (
             <article key={book.id} className={`rounded-2xl border p-3 flex sm:flex-col gap-3 ${isDarkMode ? 'bg-neutral-800/90 border-neutral-700/70' : 'bg-white border-slate-200/80 shadow-xs'}`}>
               <button type="button" onClick={() => onSelectBook(book)} className="shrink-0 text-right">
-                <img src={book.cover} alt={book.title} loading="lazy" referrerPolicy="no-referrer" className="w-16 h-24 sm:w-full sm:h-36 rounded-xl object-cover" />
+                <BookCover book={book} className="w-16 h-24 sm:w-full sm:h-36 rounded-xl" />
               </button>
               <div className="min-w-0 flex-1 flex flex-col">
                 <button type="button" onClick={() => onSelectBook(book)} className="text-right font-bold text-sm line-clamp-1 hover:text-blue-600">{book.title}</button>

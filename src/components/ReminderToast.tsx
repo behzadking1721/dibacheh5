@@ -2,6 +2,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Bell, BookOpen, Clock, X, ArrowLeft, Volume2 } from 'lucide-react';
 import { Book } from '../types';
+import { BookCover } from './BookCover';
 
 interface ReminderToastProps {
   isVisible: boolean;
@@ -77,12 +78,7 @@ export const ReminderToast: React.FC<ReminderToastProps> = ({
                 : 'bg-blue-50/70 border-blue-100 hover:border-blue-300'
             }`}
           >
-            <img
-              src={targetBook.cover}
-              alt={targetBook.title}
-              referrerPolicy="no-referrer"
-              className="w-11 h-15 rounded-xl object-cover shadow-sm shrink-0 group-hover:scale-105 transition-transform"
-            />
+            <BookCover book={targetBook} className="w-11 h-15 rounded-xl  shadow-sm shrink-0 group-hover:scale-105 transition-transform" />
             <div className="flex-1 min-w-0">
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-600/10 dark:bg-blue-400/15 text-blue-600 dark:text-blue-400 inline-block mb-1">
                 {hasStarted ? 'ادامه مطالعه قبلی' : 'نوبت مطالعه شما'}

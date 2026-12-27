@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { DailyReminderSettings, Book } from '../types';
 import { playReminderChime } from '../utils/notificationSound';
+import { BookCover } from './BookCover';
 
 interface DailyReminderModalProps {
   isOpen: boolean;
@@ -351,12 +352,7 @@ export const DailyReminderModal: React.FC<DailyReminderModalProps> = ({
                   <span className="text-xs font-bold">کتاب هدف در یادآور بعدی:</span>
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <img
-                    src={targetBook.cover}
-                    alt={targetBook.title}
-                    referrerPolicy="no-referrer"
-                    className="w-9 h-12 rounded-lg object-cover shadow-xs shrink-0"
-                  />
+                  <BookCover book={targetBook} className="w-9 h-12 rounded-lg  shadow-xs shrink-0" />
                   <div className="truncate">
                     <h5 className="text-xs font-bold truncate">{targetBook.title}</h5>
                     <p className="text-[11px] text-neutral-400 truncate">{targetBook.author}</p>

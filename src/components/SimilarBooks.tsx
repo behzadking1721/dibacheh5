@@ -1,6 +1,7 @@
 import React from 'react';
 import { Book } from '../types';
 import { Sparkles, ChevronLeft, Bookmark, ListChecks } from 'lucide-react';
+import { BookCover } from './BookCover';
 
 interface SimilarBooksProps {
   currentBook: Book;
@@ -64,13 +65,7 @@ export const SimilarBooks: React.FC<SimilarBooksProps> = ({
             <div>
               {/* Cover */}
               <div className="relative w-full h-28 sm:h-34 rounded-lg overflow-hidden bg-neutral-200 dark:bg-neutral-700 mb-2 shadow-2xs">
-                <img
-                  src={book.cover}
-                  alt={book.title}
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                />
+                <BookCover book={book} className="w-full h-full  transition-transform duration-300 group-hover:scale-105" />
                 <span className="absolute bottom-1 right-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-black/60 text-white backdrop-blur-xs">
                   {book.readTime}
                 </span>
