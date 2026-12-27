@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Book, DailyReminderSettings, Highlight, Note, ReaderTheme, UserProfile, UserStats } from '../types';
 import { UserAchievementsSection } from './UserAchievementsSection';
 import { filterLibraryBooks, libraryBooks, readingStats, type LibrarySort, type LibraryTab } from '../utils/libraryLogic';
@@ -36,6 +36,7 @@ interface Props {
   onResetData: () => void;
   onOpenInfo: (section: 'about' | 'contact' | 'suggest') => void;
   accountSync: AccountSync;
+  focusLibrary?: boolean;
 }
 
 const AVATARS = ['📚', '🦉', '🌿', '☕', '🚀', '🎧', '✨', '🐱'];
@@ -79,6 +80,14 @@ export const UserProfileView: React.FC<Props> = (props) => {
   const [message, setMessage] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const libraryRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (props.focusLibrary) {
+      const timer = window.setTimeout(() => libraryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+      return () => window.clearTimeout(timer);
+    }
+  }, [props.focusLibrary]);
 
   const summary = useMemo(() => readingStats(books, notes, highlights), [books, notes, highlights]);
   const counts: Record<LibraryTab, number> = {
@@ -191,7 +200,7 @@ export const UserProfileView: React.FC<Props> = (props) => {
         <p className={`text-[11px] mt-2 ${muted}`}>{goalPercent >= 100 ? 'آفرین، هدف امروزت کامل شد.' : `${Math.max(0, stats.dailyGoalMinutes - stats.todayMinutesRead)} دقیقه دیگر تا هدف امروز مانده.`}</p>
       </section>
 
-      <section className={`p-4 rounded-3xl border shadow-xs space-y-4 ${card}`} aria-labelledby="my-library-title">
+      <section ref={libraryRef} className={`scroll-mt-4 p-4 rounded-3xl border shadow-xs space-y-4 ${card}`} aria-labelledby="my-library-title">
         <div className="flex items-center justify-between gap-3">
           <div><h3 id="my-library-title" className="font-black flex items-center gap-2"><Library className="w-5 h-5 text-blue-500" /> کتابخانه من</h3>
           <p className={`text-[11px] mt-0.5 ${muted}`}>همه کتاب‌ها، یادداشت‌ها و هایلایت‌هایت یکجا</p></div>

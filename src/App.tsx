@@ -6,9 +6,10 @@ import { FilterBar } from './components/FilterBar';
 import { BookCard } from './components/BookCard';
 const BookDetailsModal = lazy(() => import('./components/BookDetailsModal').then((m) => ({ default: m.BookDetailsModal })));
 const ReaderModal = lazy(() => import('./components/ReaderModal').then((m) => ({ default: m.ReaderModal })));
-import { BookOfDayBanner } from './components/BookOfDayBanner';
 import { BookCuratedSections } from './components/BookCuratedSections';
 import { ContinueReadingSection } from './components/ContinueReadingSection';
+import { BottomTabs } from './components/BottomTabs';
+import { BookCover } from './components/BookCover';
 import { GamificationBanner } from './components/GamificationBanner';
 const ChallengesModal = lazy(() => import('./components/ChallengesModal').then((m) => ({ default: m.ChallengesModal })));
 const NotesHighlightsView = lazy(() => import('./components/NotesHighlightsView').then((m) => ({ default: m.NotesHighlightsView })));
@@ -96,7 +97,12 @@ export default function App() {
     return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
   });
 
-  const [currentTab, setCurrentTab] = useState<TabType>(() => urlState.admin ? 'admin' : new URLSearchParams(window.location.search).has('page') ? 'about' : 'home');
+  const [currentTab, setCurrentTab] = useState<TabType>(() => {
+    if (urlState.admin) return 'admin';
+    const page = new URLSearchParams(window.location.search).get('page');
+    if (page === 'categories' || page === 'library' || page === 'profile') return page;
+    return page ? 'about' : 'home';
+  });
   const [infoSection, setInfoSection] = useState<InfoSection>(urlState.page);
   const [sortBy, setSortBy] = useState<SortOption>(urlState.sort);
   const [maxReadMinutes, setMaxReadMinutes] = useState(0);
@@ -782,6 +788,7 @@ export default function App() {
     if (sortBy !== 'relevance') params.set('sort', sortBy);
     if (currentTab === 'about') params.set('page', infoSection);
     if (currentTab === 'admin') params.set('page', 'admin');
+    if (currentTab === 'categories' || currentTab === 'library' || currentTab === 'profile') params.set('page', currentTab);
     const query = params.toString();
     const next = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
     if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
@@ -796,11 +803,16 @@ export default function App() {
       setSelectedCategory(state.category);
       setSelectedTag(state.tag);
       setSortBy(state.sort);
+      const page = new URLSearchParams(window.location.search).get('page');
       if (state.admin) {
         setCurrentTab('admin');
-      } else if (new URLSearchParams(window.location.search).has('page')) {
+      } else if (page === 'categories' || page === 'library' || page === 'profile') {
+        setCurrentTab(page);
+      } else if (page) {
         setInfoSection(state.page);
         setCurrentTab('about');
+      } else {
+        setCurrentTab('home');
       }
     };
     window.addEventListener('popstate', onPopState);
@@ -808,7 +820,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const pageMeta = currentTab === 'admin'
+    const pageMeta = currentTab === 'categories'
+      ? { title: 'دسته‌بندی کتاب‌ها | دیباچه', description: 'خلاصه کتاب‌های دیباچه را بر اساس موضوع پیدا کن.' }
+      : currentTab === 'library'
+      ? { title: 'کتابخانه من | دیباچه', description: 'کتاب‌های در حال مطالعه، علاقه‌مندی‌ها، یادداشت‌ها و هایلایت‌های تو در دیباچه.' }
+      : currentTab === 'profile'
+      ? { title: 'پروفایل | دیباچه', description: 'حساب، آمار مطالعه و تنظیمات دیباچه.' }
+      : currentTab === 'admin'
       ? { title: 'مدیریت کتاب‌ها | دیباچه', description: 'پنل خصوصی مدیریت کتاب‌های دیباچه.' }
       : currentTab === 'about'
       ? infoSection === 'suggest'
@@ -852,97 +870,7 @@ export default function App() {
   const totalDownloaded = books.filter((b) => b.isDownloaded).length;
   const totalWantToRead = books.filter((b) => b.isWantToRead).length;
 
-  return (
-    <Suspense fallback={null}>
-    <div
-      className={`min-h-screen transition-colors duration-200 ${
-        isDarkMode ? 'bg-neutral-950 text-neutral-100' : 'bg-neutral-100 text-neutral-900'
-      }`}
-    >
-      {/* Offline Status Real-time Notification */}
-      <OfflineIndicator />
-
-      {/* Outer wrapper - optionally in Phone Frame or full-width responsive */}
-      <div
-        className={`mx-auto transition-all duration-300 ${
-          isPhoneFrame
-            ? 'max-w-md my-4 sm:my-8 rounded-[40px] shadow-2xl border-8 border-neutral-800 dark:border-neutral-700 overflow-hidden bg-neutral-50 dark:bg-neutral-900 min-h-[780px]'
-            : 'w-full max-w-4xl min-h-screen bg-neutral-50 dark:bg-neutral-900 shadow-xs'
-        }`}
-      >
-        {/* Header with PWA button, profile & admin nav */}
-        <Header
-          currentTab={currentTab}
-          onChangeTab={setCurrentTab}
-          isDarkMode={isDarkMode}
-          onToggleDarkMode={toggleDarkMode}
-          isPhoneFrame={isPhoneFrame}
-          onTogglePhoneFrame={() => setIsPhoneFrame(!isPhoneFrame)}
-          onOpenDailyReminder={() => setShowReminderModal(true)}
-          reminderEnabled={reminderSettings.enabled}
-          showAdmin={isAdmin || currentTab === 'admin'}
-        />
-
-        {/* Gamification & Daily Goal Bar (Shown on Home and reading tabs) */}
-        {currentTab !== 'profile' && currentTab !== 'about' && currentTab !== 'admin' && (userStats.xpPoints > 0 || userStats.streakDays > 0 || userStats.todayMinutesRead > 0) && (
-          <div className="pt-3">
-            <GamificationBanner
-              stats={userStats}
-              onOpenChallenges={() => setChallengesVisible(true)}
-              isDarkMode={isDarkMode}
-            />
-          </div>
-        )}
-
-        {/* Render Views Based on Tab */}
-        {currentTab === 'admin' ? (
-          <AdminPanel
-            account={accountSync}
-            fallbackBooks={initialBooks}
-            isDarkMode={isDarkMode}
-            onGoProfile={() => setCurrentTab('profile')}
-            onGoHome={() => setCurrentTab('home')}
-            onCatalogChanged={refreshCatalog}
-          />
-        ) : currentTab === 'profile' ? (
-          <UserProfileView
-            key={profileVersion}
-            stats={userStats}
-            books={books}
-            notes={notes}
-            highlights={highlights}
-            onOpenBook={(book) => { setSelectedBook(book); setShowModal(true); }}
-            onOpenReader={handleOpenReader}
-            onGoHome={() => setCurrentTab('home')}
-            onToggleFavorite={(id) => toggleFavorite(id)}
-            onToggleWantToRead={(id) => toggleWantToRead(id)}
-            onToggleRead={(id) => toggleRead(id)}
-            onToggleDownload={(id) => toggleDownload(id)}
-            onDeleteNote={handleDeleteNote}
-            onDeleteHighlight={handleDeleteHighlight}
-            dailyReminderSettings={reminderSettings}
-            onOpenDailyReminder={() => setShowReminderModal(true)}
-            isDarkMode={isDarkMode}
-            onToggleDarkMode={toggleDarkMode}
-            onUpdateDailyGoal={handleUpdateDailyGoal}
-            onExportBackup={handleExportBackup}
-            onImportBackup={handleImportBackup}
-            onResetData={resetLocalData}
-            onOpenInfo={openInfo}
-            accountSync={accountSync}
-          />
-        ) : currentTab === 'about' ? (
-          <AboutContactView
-            section={infoSection}
-            bookCount={books.length}
-            categories={categories.map((category) => category.name)}
-            isDarkMode={isDarkMode}
-            onSectionChange={openInfo}
-            onGoHome={() => setCurrentTab('home')}
-          />
-        ) : (
-          <>
-            {/* Filter and navigation bar */}
+  const renderFilterBar = (showCategories: boolean) => (
             <FilterBar
               currentTab={currentTab}
               onSelectTab={setCurrentTab}
@@ -980,19 +908,163 @@ export default function App() {
               totalWantToRead={totalWantToRead}
               totalNotesAndHighlights={highlights.length + notes.length}
               isDarkMode={isDarkMode}
+              showCategories={showCategories}
             />
+  );
 
-            {/* Book of the Day Banner - Shown on Home tab when no search query is active */}
-            {currentTab === 'home' && !hasActiveFilters && bookOfDay && (
-              <BookOfDayBanner
-                book={bookOfDay}
-                onSelect={(b) => {
-                  setSelectedBook(b);
-                  setShowModal(true);
-                }}
-                onOpenReader={handleOpenReader}
-                isDarkMode={isDarkMode}
-              />
+  return (
+    <Suspense fallback={null}>
+    <div
+      className={`min-h-screen transition-colors duration-200 ${
+        isDarkMode ? 'bg-neutral-950 text-neutral-100' : 'bg-neutral-100 text-neutral-900'
+      }`}
+    >
+      {/* Offline Status Real-time Notification */}
+      <OfflineIndicator />
+
+      {/* Outer wrapper - optionally in Phone Frame or full-width responsive */}
+      <div
+        className={`mx-auto transition-all duration-300 ${
+          isPhoneFrame
+            ? 'max-w-md my-4 sm:my-8 rounded-[40px] shadow-2xl border-8 border-neutral-800 dark:border-neutral-700 overflow-hidden bg-neutral-50 dark:bg-neutral-900 min-h-[780px]'
+            : 'w-full max-w-6xl min-h-screen bg-neutral-50 dark:bg-neutral-900 shadow-xs pb-20 sm:pb-0'
+        }`}
+      >
+        {/* Header with PWA button, profile & admin nav */}
+        <Header
+          currentTab={currentTab}
+          onChangeTab={setCurrentTab}
+          isDarkMode={isDarkMode}
+          onToggleDarkMode={toggleDarkMode}
+          isPhoneFrame={isPhoneFrame}
+          onTogglePhoneFrame={() => setIsPhoneFrame(!isPhoneFrame)}
+          onOpenDailyReminder={() => setShowReminderModal(true)}
+          reminderEnabled={reminderSettings.enabled}
+          showAdmin={isAdmin || currentTab === 'admin'}
+        />
+
+        {/* Gamification & Daily Goal Bar (Shown on Home and reading tabs) */}
+        {(currentTab === 'profile' || currentTab === 'library') && (userStats.xpPoints > 0 || userStats.streakDays > 0 || userStats.todayMinutesRead > 0) && (
+          <div className="pt-3">
+            <GamificationBanner
+              stats={userStats}
+              onOpenChallenges={() => setChallengesVisible(true)}
+              isDarkMode={isDarkMode}
+            />
+          </div>
+        )}
+
+        {/* Render Views Based on Tab */}
+        {currentTab === 'admin' ? (
+          <AdminPanel
+            account={accountSync}
+            fallbackBooks={initialBooks}
+            isDarkMode={isDarkMode}
+            onGoProfile={() => setCurrentTab('profile')}
+            onGoHome={() => setCurrentTab('home')}
+            onCatalogChanged={refreshCatalog}
+          />
+        ) : currentTab === 'profile' || currentTab === 'library' ? (
+          <UserProfileView
+            key={`${profileVersion}-${currentTab}`}
+            stats={userStats}
+            books={books}
+            notes={notes}
+            highlights={highlights}
+            onOpenBook={(book) => { setSelectedBook(book); setShowModal(true); }}
+            onOpenReader={handleOpenReader}
+            onGoHome={() => setCurrentTab('home')}
+            onToggleFavorite={(id) => toggleFavorite(id)}
+            onToggleWantToRead={(id) => toggleWantToRead(id)}
+            onToggleRead={(id) => toggleRead(id)}
+            onToggleDownload={(id) => toggleDownload(id)}
+            onDeleteNote={handleDeleteNote}
+            onDeleteHighlight={handleDeleteHighlight}
+            dailyReminderSettings={reminderSettings}
+            onOpenDailyReminder={() => setShowReminderModal(true)}
+            isDarkMode={isDarkMode}
+            onToggleDarkMode={toggleDarkMode}
+            onUpdateDailyGoal={handleUpdateDailyGoal}
+            onExportBackup={handleExportBackup}
+            onImportBackup={handleImportBackup}
+            onResetData={resetLocalData}
+            onOpenInfo={openInfo}
+            accountSync={accountSync}
+            focusLibrary={currentTab === 'library'}
+          />
+        ) : currentTab === 'about' ? (
+          <AboutContactView
+            section={infoSection}
+            bookCount={books.length}
+            categories={categories.map((category) => category.name)}
+            isDarkMode={isDarkMode}
+            onSectionChange={openInfo}
+            onGoHome={() => setCurrentTab('home')}
+          />
+        ) : (
+          <>
+            {currentTab === 'home' && !hasActiveFilters && (
+              <section aria-label="معرفی دیباچه" className="px-3 sm:px-4 pt-3">
+                <div className="overflow-hidden rounded-[2rem] bg-gradient-to-l from-blue-700 via-blue-600 to-indigo-600 text-white shadow-md">
+                  <div className="grid items-center gap-4 p-4 sm:grid-cols-[1fr_auto] sm:p-6">
+                    <div>
+                      <span className="inline-flex rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-black">رایگان · فارسی · بدون نیاز به حساب</span>
+                      <h2 className="mt-3 text-2xl font-black leading-tight sm:text-3xl">خلاصه کتاب‌های مهم، در چند دقیقه</h2>
+                      <p className="mt-2 max-w-xl text-sm leading-7 text-blue-50">از بین {books.length} خلاصه برگزیده، موضوع مورد علاقه‌ات را پیدا کن و همان حالا خواندن را شروع کن.</p>
+                      <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-bold text-blue-50">
+                        <span className="rounded-full bg-white/12 px-2.5 py-1">{books.length} کتاب</span>
+                        <span className="rounded-full bg-white/12 px-2.5 py-1">{categories.length} موضوع</span>
+                        <span className="rounded-full bg-white/12 px-2.5 py-1">هر خلاصه حدود ۱۰ دقیقه</span>
+                      </div>
+                    </div>
+                    <div className="hidden items-end gap-2 sm:flex" aria-hidden="true">
+                      {books.filter((book) => book.isTrending || book.isBookOfDay).slice(0, 3).map((book, index) => (
+                        <span key={book.id} className="contents"><BookCover book={book} className={`w-24 rounded-2xl shadow-2xl lg:w-28 ${index === 1 ? 'h-44 lg:h-52' : 'h-36 lg:h-44'} ${index === 0 ? '-rotate-3' : index === 2 ? 'rotate-3' : ''}`} /></span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {renderFilterBar(currentTab !== 'categories')}
+
+
+            {currentTab === 'categories' && (
+              <main className="px-3 sm:px-4 py-4 pb-10">
+                <div className="mb-4">
+                  <h2 className="text-xl font-black">دسته‌بندی‌ها</h2>
+                  <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">امروز چی می‌خوای بخونی؟ یک موضوع را انتخاب کن.</p>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+                  {categories.map((category) => (
+                    <button
+                      key={category.name}
+                      type="button"
+                      onClick={() => { setSelectedCategory(category.name); setCurrentTab('home'); }}
+                      className={`rounded-3xl border p-4 text-right transition hover:shadow-md active:scale-[0.99] ${isDarkMode ? 'bg-neutral-800/90 border-neutral-700 hover:border-blue-500' : 'bg-white border-neutral-200 hover:border-blue-300'}`}
+                    >
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="font-black">{category.name}</span>
+                        <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">{category.count} کتاب</span>
+                      </span>
+                      <span className="mt-2 block text-[11px] leading-6 text-neutral-500 dark:text-neutral-400">{categoryDescriptions[category.name] || category.tags.slice(0, 3).join('، ')}</span>
+                    </button>
+                  ))}
+                </div>
+                {tags.length > 0 && (
+                  <section aria-label="برچسب‌های موضوعی" className="mt-6">
+                    <h3 className="mb-2 text-sm font-black">برچسب‌های پرکاربرد</h3>
+                    <div className="flex flex-wrap gap-1.5">
+                      {tags.slice(0, 24).map((tag) => (
+                        <button key={tag.name} type="button" onClick={() => { setSelectedTag(tag.name); setCurrentTab('home'); }} className="rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-xs font-bold text-neutral-700 transition hover:border-purple-400 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200">
+                          #{tag.name} <span className="opacity-60">({tag.count})</span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
+              </main>
             )}
 
             {currentTab === 'home' && !hasActiveFilters && (
@@ -1004,30 +1076,6 @@ export default function App() {
               />
             )}
 
-            {currentTab === 'home' && !hasActiveFilters && (
-              <section aria-labelledby="browse-categories-title" className="px-3 sm:px-4 pt-3">
-                <div className="flex items-center justify-between mb-2">
-                  <h2 id="browse-categories-title" className="text-sm sm:text-base font-bold">امروز چی می‌خوای بخونی؟</h2>
-                  <span className="text-xs text-neutral-400">{categories.length} موضوع</span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {categories.map((category) => (
-                    <button
-                      key={category.name}
-                      type="button"
-                      onClick={() => setSelectedCategory(category.name)}
-                      className={`rounded-2xl border p-3 text-right transition-all hover:shadow-md active:scale-[0.99] ${isDarkMode ? 'bg-neutral-800/90 border-neutral-700 hover:border-blue-500' : 'bg-white border-neutral-200 hover:border-blue-300'}`}
-                    >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-sm">{category.name}</span>
-                        <span className="text-[10px] rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 px-2 py-0.5">{category.count} کتاب</span>
-                      </span>
-                      <span className="mt-1 block text-[11px] leading-relaxed text-neutral-500 dark:text-neutral-400">{categoryDescriptions[category.name] || category.tags.slice(0, 3).join('، ')}</span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            )}
 
             {/* Curated Recommendations by Subject / Topic (جدید، ترند، پیشنهادی، مشهور، باید بخوانم) */}
             {currentTab === 'home' && !hasActiveFilters && (
@@ -1042,12 +1090,15 @@ export default function App() {
                   onToggleFavorite={toggleFavorite}
                   onToggleWantToRead={toggleWantToRead}
                   onToggleDownload={toggleDownload}
+                  onSelectCategory={(category) => { setSelectedCategory(category); setCurrentTab('home'); }}
+                  onSelectTag={(tag) => { setSelectedTag(tag); setCurrentTab('home'); }}
                   isDarkMode={isDarkMode}
                 />
               </div>
             )}
 
             {/* Main View: Book Grid OR Notes & Highlights Tab */}
+            {currentTab !== 'categories' && (
             <main className="px-3 sm:px-4 py-3">
               {currentTab === 'notes' ? (
                 <NotesHighlightsView
@@ -1090,8 +1141,8 @@ export default function App() {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {filteredBooks.slice(0, 4).map((book) => (
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                    {filteredBooks.map((book) => (
                       <BookCard
                         key={book.id}
                         book={book}
@@ -1110,26 +1161,6 @@ export default function App() {
                     ))}
                   </div>
 
-                  {/* Rest of the books */}
-                  {filteredBooks.length > 4 && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {filteredBooks.slice(4).map((book) => (
-                        <BookCard
-                          key={book.id}
-                          book={book}
-                          onSelect={(b) => {
-                            setSelectedBook(b);
-                            setShowModal(true);
-                          }}
-                          onToggleFavorite={toggleFavorite}
-                          onToggleWantToRead={toggleWantToRead}
-                          onToggleRead={toggleRead}
-                          onToggleDownload={toggleDownload}
-                          isDarkMode={isDarkMode}
-                        />
-                      ))}
-                    </div>
-                  )}
                 </div>
               ) : (
                 <div className="py-16 text-center space-y-3">
@@ -1184,10 +1215,11 @@ export default function App() {
                 </div>
               )}
             </main>
+            )}
           </>
         )}
 
-        <footer className="border-t border-neutral-200/70 dark:border-neutral-800 px-3 sm:px-4 py-5 pb-8">
+        <footer className="border-t border-neutral-200/70 dark:border-neutral-800 px-3 sm:px-4 py-5 pb-24 sm:pb-8">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-neutral-500 dark:text-neutral-400">
             <p className="font-bold">دیباچه؛ خلاصه کتاب فارسی، ساده و شفاف</p>
             <nav aria-label="پیوندهای دیباچه" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
@@ -1198,6 +1230,8 @@ export default function App() {
             </nav>
           </div>
         </footer>
+
+        <BottomTabs currentTab={currentTab} onChangeTab={setCurrentTab} isDarkMode={isDarkMode} />
 
         {/* Book Details Modal & Dynamic SEO */}
         <BookDetailsModal
