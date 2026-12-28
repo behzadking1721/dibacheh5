@@ -46,6 +46,7 @@ declare
   v_payload_text text;
   v_signed_cursor text;
   v_tampered_cursor text;
+  v_cursor_envelope jsonb;
   v_tie_ids bigint[];
 begin
   -- Compare the RPC's complete ordering with the TypeScript reference corpus.
@@ -136,9 +137,9 @@ begin
 
   -- Altering a byte in the signature must invalidate the cursor.
   v_page := dibacheh_search_prototype.search_books('', 1, null);
-  v_tampered_cursor := convert_from(decode(v_page->>'next_cursor', 'base64'), 'UTF8');
-  v_tampered_cursor := replace(v_tampered_cursor, '"s":"', '"s":"0');
-  v_tampered_cursor := encode(convert_to(v_tampered_cursor, 'UTF8'), 'base64');
+  v_cursor_envelope := convert_from(decode(v_page->>'next_cursor', 'base64'), 'UTF8')::jsonb;
+  v_cursor_envelope := jsonb_set(v_cursor_envelope, '{s}', to_jsonb(repeat('0', 64)), true);
+  v_tampered_cursor := encode(convert_to(v_cursor_envelope::text, 'UTF8'), 'base64');
   v_bad_cursor := false;
   begin
     perform dibacheh_search_prototype.search_books('', 2, v_tampered_cursor);
