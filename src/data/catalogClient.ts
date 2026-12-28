@@ -134,8 +134,12 @@ interface DbChapterContent extends DbChapterMetadata {
   content: string;
 }
 
-const stringArray = (value: unknown): string[] =>
-  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+const requiredStringArray = (value: unknown, field: string): string[] => {
+  if (!Array.isArray(value) || !value.every((item): item is string => typeof item === 'string')) {
+    throw new Error(`پاسخ کاتالوگ معتبر نیست: ${field} باید آرایه‌ای از متن‌ها باشد.`);
+  }
+  return value;
+};
 
 const requiredString = (value: unknown, field: string): string => {
   if (typeof value !== 'string') throw new Error(`پاسخ کاتالوگ معتبر نیست: ${field}`);
@@ -155,7 +159,7 @@ const mapSearchHit = (value: unknown): SearchBookHit => {
     title: requiredString(row.title, 'title'),
     author: requiredString(row.author, 'author'),
     category: requiredString(row.category, 'category'),
-    tags: stringArray(row.tags),
+    tags: requiredStringArray(row.tags, 'tags'),
     summaryExcerpt: typeof row.summary_excerpt === 'string' ? row.summary_excerpt : '',
     ...(typeof row.original_title === 'string' && row.original_title ? { originalTitle: row.original_title } : {}),
   };
@@ -173,8 +177,8 @@ const mapDetail = (row: DbBookDetail, chapters: DbChapterMetadata[]): BookDetail
   summary: requiredString(row.summary, 'summary'),
   mainIdea: requiredString(row.main_idea, 'main_idea'),
   suitableFor: requiredString(row.suitable_for, 'suitable_for'),
-  keyPoints: stringArray(row.key_points),
-  practicalActions: stringArray(row.practical_actions),
+  keyPoints: requiredStringArray(row.key_points, 'key_points'),
+  practicalActions: requiredStringArray(row.practical_actions, 'practical_actions'),
   coverUrl: row.cover_url || '',
   accentColor: row.accent_color || '#2563eb',
   isEditorChoice: !!row.is_editor_choice,
@@ -222,11 +226,19 @@ export const createCatalogDataClient = (request: CatalogRequest) => ({
   async getDetail(bookId: number): Promise<BookDetail | null> {
     if (!Number.isSafeInteger(bookId) || bookId < 1) throw new Error('شناسه کتاب معتبر نیست.');
     const filter = encodeURIComponent(String(bookId));
-    const [books, chapters] = await Promise.all([
-      request<DbBookDetail[]>(`/rest/v1/books?select=id,slug,title,author,original_title,category,tags,publish_year,summary,main_idea,suitable_for,key_points,practical_actions,accent_color,cover_url,is_editor_choice,is_classic,is_new,is_book_of_day,sort_order&id=eq.${filter}&status=eq.published&limit=1`, { method: 'GET' }),
-      request<DbChapterMetadata[]>(`/rest/v1/book_chapters?select=id,chapter_number,title&book_id=eq.${filter}&order=chapter_number.asc`, { method: 'GET' }),
-    ]);
+    const books = await request<DbBookDetail[]>(
+      `/rest/v1/books?select=id,slug,title,author,original_title,category,tags,publish_year,summary,main_idea,suitable_for,key_points,practical_actions,accent_color,cover_url,is_editor_choice,is_classic,is_new,is_book_of_day,sort_order&id=eq.${filter}&status=eq.published&limit=1`,
+      { method: 'GET' },
+    );
+    if (!Array.isArray(books)) throw new Error('پاسخ اطلاعات کتاب معتبر نیست.');
     if (!books.length) return null;
+
+    // Do not request chapter metadata until the published book is confirmed.
+    const chapters = await request<DbChapterMetadata[]>(
+      `/rest/v1/book_chapters?select=id,chapter_number,title&book_id=eq.${filter}&order=chapter_number.asc`,
+      { method: 'GET' },
+    );
+    if (!Array.isArray(chapters)) throw new Error('فراداده فصل‌های کتاب معتبر نیست.');
     return mapDetail(books[0], chapters);
   },
 
