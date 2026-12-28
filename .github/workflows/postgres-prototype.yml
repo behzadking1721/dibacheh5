@@ -58,3 +58,9 @@ jobs:
           psql -h localhost -U postgres -d dibacheh_test -v ON_ERROR_STOP=1 -f supabase/prototypes/persian-search/06-search-rpc.sql
           psql -h localhost -U postgres -d dibacheh_test -v ON_ERROR_STOP=1 -f supabase/prototypes/persian-search/06-search-rpc.test.sql
           psql -h localhost -U postgres -d dibacheh_test -v ON_ERROR_STOP=1 -f supabase/prototypes/persian-search/07-scale-benchmark.test.sql
+
+          # Dibacheh admin-helper security migration: disposable PostgreSQL only.
+          psql -h localhost -U postgres -d dibacheh_test -v ON_ERROR_STOP=1 -f supabase/prototypes/security/00-bootstrap.sql
+          psql -h localhost -U postgres -d dibacheh_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227193800_dibacheh_admin_books.sql
+          psql -h localhost -U postgres -d dibacheh_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261228130000_dibacheh_private_admin_helper.sql
+          psql -h localhost -U postgres -d dibacheh_test -v ON_ERROR_STOP=1 -f supabase/prototypes/security/01-private-admin-helper.test.sql
