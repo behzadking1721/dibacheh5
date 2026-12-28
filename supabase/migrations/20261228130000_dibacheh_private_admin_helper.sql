@@ -239,4 +239,4 @@ grant execute on function public.save_dibacheh_book(jsonb, jsonb) to authenticat
 
 -- Remove the public SECURITY DEFINER function only after all dependencies have
 -- been repointed. If this fails, the migration aborts atomically.
-drop function public.is_dibacheh_admin();
+drop function if exists public.is_dibacheh_admin();
