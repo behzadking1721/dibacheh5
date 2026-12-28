@@ -23,7 +23,6 @@ declare
   v_fields jsonb;
   v_score numeric;
   v_expected numeric;
-  v_debug jsonb;
   v_expected_ids bigint[];
   v_ranked_ids bigint[];
   v_actual_ids bigint[];
@@ -84,20 +83,8 @@ begin
     v_expected := (v_case->>'score')::numeric;
 
     if abs(v_score - v_expected) > 0.000001 then
-      select jsonb_agg(jsonb_build_object(
-        'field', field->>'field',
-        'weight', (field->>'weight')::numeric,
-        'text_excerpt', left(field->>'text', 120),
-        'score_for_کار', dibacheh_search_prototype.word_score('کار', field->>'text', (field->>'weight')::numeric),
-        'score_for_عمیق', dibacheh_search_prototype.word_score('عمیق', field->>'text', (field->>'weight')::numeric)
-      ) order by dibacheh_search_prototype.word_score('کار', field->>'text', (field->>'weight')::numeric) desc)
-      into v_debug
-      from jsonb_array_elements(v_fields) as fields(field)
-      where dibacheh_search_prototype.word_score('کار', field->>'text', (field->>'weight')::numeric) > 0
-         or dibacheh_search_prototype.word_score('عمیق', field->>'text', (field->>'weight')::numeric) > 0;
-
-      raise exception 'Real catalog parity mismatch for query "%" book %: TypeScript %, PostgreSQL %. SQL field diagnostics: %',
-        v_query, v_book_id, v_expected, v_score, v_debug;
+      raise exception 'Real catalog parity mismatch for query "%" book %: TypeScript %, PostgreSQL %',
+        v_query, v_book_id, v_expected, v_score;
     end if;
 
     insert into dibacheh_actual_scores(query, book_id, score)
