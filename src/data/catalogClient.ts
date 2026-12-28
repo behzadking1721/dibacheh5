@@ -148,6 +148,18 @@ const requiredPositiveInteger = (value: unknown, field: string): number => {
   return number;
 };
 
+const requiredBoolean = (value: unknown, field: string): boolean => {
+  if (typeof value !== 'boolean') throw new Error(`پاسخ کاتالوگ معتبر نیست: ${field} باید boolean باشد.`);
+  return value;
+};
+
+const nullableString = (value: unknown, field: string): string | null => {
+  if (value !== null && typeof value !== 'string') {
+    throw new Error(`پاسخ کاتالوگ معتبر نیست: ${field} باید متن یا null باشد.`);
+  }
+  return value;
+};
+
 const mapChapterMetadata = (value: unknown): BookChapterMetadata => {
   if (!value || typeof value !== 'object') {
     throw new Error('فراداده فصل معتبر نیست.');
@@ -164,7 +176,7 @@ const mapSearchHit = (value: unknown): SearchBookHit => {
   if (!value || typeof value !== 'object') throw new Error('نتیجه جست‌وجو معتبر نیست.');
   const row = value as SearchRpcItem;
   return {
-    id: requiredNumber(row.id, 'id'),
+    id: requiredPositiveInteger(row.id, 'id'),
     title: requiredString(row.title, 'title'),
     author: requiredString(row.author, 'author'),
     category: requiredString(row.category, 'category'),
@@ -174,29 +186,38 @@ const mapSearchHit = (value: unknown): SearchBookHit => {
   };
 };
 
-const mapDetail = (row: DbBookDetail, chapters: BookChapterMetadata[]): BookDetail => ({
-  id: requiredNumber(row.id, 'id'),
-  slug: requiredString(row.slug, 'slug'),
-  title: requiredString(row.title, 'title'),
-  author: requiredString(row.author, 'author'),
-  ...(row.original_title ? { originalTitle: row.original_title } : {}),
-  category: requiredString(row.category, 'category'),
-  tags: requiredStringArray(row.tags, 'tags'),
-  publishYear: requiredNumber(row.publish_year, 'publish_year'),
-  summary: requiredString(row.summary, 'summary'),
-  mainIdea: requiredString(row.main_idea, 'main_idea'),
-  suitableFor: requiredString(row.suitable_for, 'suitable_for'),
-  keyPoints: requiredStringArray(row.key_points, 'key_points'),
-  practicalActions: requiredStringArray(row.practical_actions, 'practical_actions'),
-  coverUrl: row.cover_url || '',
-  accentColor: row.accent_color || '#2563eb',
-  isEditorChoice: !!row.is_editor_choice,
-  isClassic: !!row.is_classic,
-  isNew: !!row.is_new,
-  isBookOfDay: !!row.is_book_of_day,
-  sortOrder: requiredNumber(row.sort_order, 'sort_order'),
-  chapters: [...chapters].sort((a, b) => a.chapterNumber - b.chapterNumber),
-});
+const mapDetail = (value: unknown, chapters: BookChapterMetadata[]): BookDetail => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('پاسخ اطلاعات کتاب معتبر نیست.');
+  }
+  const row = value as Record<string, unknown>;
+  const originalTitle = nullableString(row.original_title, 'original_title');
+  const coverUrl = nullableString(row.cover_url, 'cover_url');
+
+  return {
+    id: requiredPositiveInteger(row.id, 'id'),
+    slug: requiredString(row.slug, 'slug'),
+    title: requiredString(row.title, 'title'),
+    author: requiredString(row.author, 'author'),
+    ...(originalTitle ? { originalTitle } : {}),
+    category: requiredString(row.category, 'category'),
+    tags: requiredStringArray(row.tags, 'tags'),
+    publishYear: requiredPositiveInteger(row.publish_year, 'publish_year'),
+    summary: requiredString(row.summary, 'summary'),
+    mainIdea: requiredString(row.main_idea, 'main_idea'),
+    suitableFor: requiredString(row.suitable_for, 'suitable_for'),
+    keyPoints: requiredStringArray(row.key_points, 'key_points'),
+    practicalActions: requiredStringArray(row.practical_actions, 'practical_actions'),
+    coverUrl: coverUrl ?? '',
+    accentColor: requiredString(row.accent_color, 'accent_color'),
+    isEditorChoice: requiredBoolean(row.is_editor_choice, 'is_editor_choice'),
+    isClassic: requiredBoolean(row.is_classic, 'is_classic'),
+    isNew: requiredBoolean(row.is_new, 'is_new'),
+    isBookOfDay: requiredBoolean(row.is_book_of_day, 'is_book_of_day'),
+    sortOrder: requiredNumber(row.sort_order, 'sort_order'),
+    chapters: [...chapters].sort((a, b) => a.chapterNumber - b.chapterNumber),
+  };
+};
 
 /**
  * Data-only client. It is intentionally not wired into App.tsx yet.
@@ -222,18 +243,19 @@ export const createCatalogDataClient = (request: CatalogRequest) => ({
       items: response.items.map(mapSearchHit),
       nextCursor: response.next_cursor || null,
       hasMore: response.has_more,
-      query: typeof response.query === 'string' ? response.query : query,
+      query: response.query === undefined ? query : requiredString(response.query, 'query'),
     };
   },
 
   async getDetail(bookId: number): Promise<BookDetail | null> {
     if (!Number.isSafeInteger(bookId) || bookId < 1) throw new Error('شناسه کتاب معتبر نیست.');
     const filter = encodeURIComponent(String(bookId));
-    const books = await request<DbBookDetail[]>(
+    const books = await request<unknown>(
       `/rest/v1/books?select=id,slug,title,author,original_title,category,tags,publish_year,summary,main_idea,suitable_for,key_points,practical_actions,accent_color,cover_url,is_editor_choice,is_classic,is_new,is_book_of_day,sort_order&id=eq.${filter}&status=eq.published&limit=1`,
       { method: 'GET' },
     );
     if (!Array.isArray(books)) throw new Error('پاسخ اطلاعات کتاب معتبر نیست.');
+    if (books.length > 1) throw new Error('پاسخ اطلاعات کتاب بیش از یک نتیجه دارد.');
     if (!books.length) return null;
 
     // Do not request chapter metadata until the published book is confirmed.
