@@ -7,6 +7,10 @@ begin
       dibacheh_search_prototype.normalize_fa('يى ك ة ؤ أ إ آ');
   end if;
 
+  if dibacheh_search_prototype.normalize_fa('مـتن') <> 'مـتن' then
+    raise exception 'Tatweel must be preserved like the current client normalizer';
+  end if;
+
   if dibacheh_search_prototype.normalize_fa('عَلَم') <> 'علم' then
     raise exception 'Diacritic normalization failed';
   end if;
