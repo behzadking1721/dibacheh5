@@ -55,3 +55,5 @@ jobs:
           psql -h localhost -U postgres -d dibacheh_test -v ON_ERROR_STOP=1 -f supabase/prototypes/persian-search/04-search-document-triggers.test.sql
           psql -h localhost -U postgres -d dibacheh_test -v ON_ERROR_STOP=1 -f supabase/prototypes/persian-search/05-candidate-retrieval.sql
           psql -h localhost -U postgres -d dibacheh_test -v ON_ERROR_STOP=1 -f supabase/prototypes/persian-search/05-candidate-retrieval.test.sql
+          psql -h localhost -U postgres -d dibacheh_test -v ON_ERROR_STOP=1 -f supabase/prototypes/persian-search/06-search-rpc.sql
+          psql -h localhost -U postgres -d dibacheh_test -v ON_ERROR_STOP=1 -f supabase/prototypes/persian-search/06-search-rpc.test.sql
