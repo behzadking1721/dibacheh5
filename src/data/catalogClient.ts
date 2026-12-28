@@ -1,0 +1,259 @@
+import type { SupabaseConfig } from '../auth/supabase';
+
+export interface CatalogRequestInit {
+  method: 'GET' | 'POST';
+  headers?: Record<string, string>;
+  body?: string;
+}
+
+export type CatalogRequest = <T>(path: string, init: CatalogRequestInit) => Promise<T>;
+
+export interface SearchBookHit {
+  id: number;
+  title: string;
+  author: string;
+  category: string;
+  tags: string[];
+  summaryExcerpt: string;
+  originalTitle?: string;
+}
+
+export interface SearchPage {
+  items: SearchBookHit[];
+  nextCursor: string | null;
+  hasMore: boolean;
+  query: string;
+}
+
+/** Full card contract. Personal state remains local and is merged by stable book id. */
+export interface BookListItem {
+  id: number;
+  slug: string;
+  title: string;
+  author: string;
+  category: string;
+  tags: string[];
+  coverUrl: string;
+  accentColor: string;
+  isEditorChoice: boolean;
+  isClassic: boolean;
+  isNew: boolean;
+  isBookOfDay: boolean;
+  publishYear: number;
+  summaryExcerpt: string;
+  chapterCount: number;
+  readTimeMinutes: number;
+  sortOrder: number;
+}
+
+export interface BookChapterMetadata {
+  id: number;
+  chapterNumber: number;
+  title: string;
+}
+
+export interface BookDetail {
+  id: number;
+  slug: string;
+  title: string;
+  author: string;
+  originalTitle?: string;
+  category: string;
+  tags: string[];
+  publishYear: number;
+  summary: string;
+  mainIdea: string;
+  suitableFor: string;
+  keyPoints: string[];
+  practicalActions: string[];
+  coverUrl: string;
+  accentColor: string;
+  isEditorChoice: boolean;
+  isClassic: boolean;
+  isNew: boolean;
+  isBookOfDay: boolean;
+  sortOrder: number;
+  chapters: BookChapterMetadata[];
+}
+
+export interface BookChapterContent {
+  bookId: number;
+  chapterNumber: number;
+  title: string;
+  content: string;
+}
+
+interface SearchRpcItem {
+  id: number;
+  title: string;
+  author: string;
+  category: string;
+  tags?: unknown;
+  summary_excerpt?: string;
+  original_title?: string | null;
+}
+
+interface SearchRpcResponse {
+  items?: unknown;
+  next_cursor?: string | null;
+  has_more?: boolean;
+  query?: string;
+}
+
+interface DbBookDetail {
+  id: number;
+  slug: string;
+  title: string;
+  author: string;
+  original_title: string | null;
+  category: string;
+  tags: string[] | null;
+  publish_year: number;
+  summary: string;
+  main_idea: string;
+  suitable_for: string;
+  key_points: unknown;
+  practical_actions: unknown;
+  accent_color: string;
+  cover_url: string | null;
+  is_editor_choice: boolean;
+  is_classic: boolean;
+  is_new: boolean;
+  is_book_of_day: boolean;
+  sort_order: number;
+}
+
+interface DbChapterMetadata {
+  id: number;
+  chapter_number: number;
+  title: string;
+}
+
+interface DbChapterContent extends DbChapterMetadata {
+  book_id: number;
+  content: string;
+}
+
+const stringArray = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+
+const requiredString = (value: unknown, field: string): string => {
+  if (typeof value !== 'string') throw new Error(`پاسخ کاتالوگ معتبر نیست: ${field}`);
+  return value;
+};
+
+const requiredNumber = (value: unknown, field: string): number => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`پاسخ کاتالوگ معتبر نیست: ${field}`);
+  return value;
+};
+
+const mapSearchHit = (value: unknown): SearchBookHit => {
+  if (!value || typeof value !== 'object') throw new Error('نتیجه جست‌وجو معتبر نیست.');
+  const row = value as SearchRpcItem;
+  return {
+    id: requiredNumber(row.id, 'id'),
+    title: requiredString(row.title, 'title'),
+    author: requiredString(row.author, 'author'),
+    category: requiredString(row.category, 'category'),
+    tags: stringArray(row.tags),
+    summaryExcerpt: typeof row.summary_excerpt === 'string' ? row.summary_excerpt : '',
+    ...(typeof row.original_title === 'string' && row.original_title ? { originalTitle: row.original_title } : {}),
+  };
+};
+
+const mapDetail = (row: DbBookDetail, chapters: DbChapterMetadata[]): BookDetail => ({
+  id: requiredNumber(row.id, 'id'),
+  slug: requiredString(row.slug, 'slug'),
+  title: requiredString(row.title, 'title'),
+  author: requiredString(row.author, 'author'),
+  ...(row.original_title ? { originalTitle: row.original_title } : {}),
+  category: requiredString(row.category, 'category'),
+  tags: stringArray(row.tags),
+  publishYear: requiredNumber(row.publish_year, 'publish_year'),
+  summary: requiredString(row.summary, 'summary'),
+  mainIdea: requiredString(row.main_idea, 'main_idea'),
+  suitableFor: requiredString(row.suitable_for, 'suitable_for'),
+  keyPoints: stringArray(row.key_points),
+  practicalActions: stringArray(row.practical_actions),
+  coverUrl: row.cover_url || '',
+  accentColor: row.accent_color || '#2563eb',
+  isEditorChoice: !!row.is_editor_choice,
+  isClassic: !!row.is_classic,
+  isNew: !!row.is_new,
+  isBookOfDay: !!row.is_book_of_day,
+  sortOrder: requiredNumber(row.sort_order, 'sort_order'),
+  chapters: [...chapters]
+    .sort((a, b) => a.chapter_number - b.chapter_number)
+    .map((chapter) => ({
+      id: chapter.id,
+      chapterNumber: chapter.chapter_number,
+      title: chapter.title,
+    })),
+});
+
+/**
+ * Data-only client. It is intentionally not wired into App.tsx yet.
+ * The search RPC must be deployed to the configured PostgREST schema before use.
+ */
+export const createCatalogDataClient = (request: CatalogRequest) => ({
+  async search(query: string, limit = 24, cursor: string | null = null): Promise<SearchPage> {
+    if (typeof query !== 'string' || query.length > 200) throw new Error('عبارت جست‌وجو نباید بیشتر از ۲۰۰ نویسه باشد.');
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error('تعداد نتایج باید بین ۱ تا ۵۰ باشد.');
+    if (cursor !== null && (typeof cursor !== 'string' || cursor.length > 4096)) throw new Error('نشانگر صفحه‌بندی معتبر نیست.');
+
+    const response = await request<SearchRpcResponse>('/rest/v1/rpc/search_books', {
+      method: 'POST',
+      body: JSON.stringify({ p_query: query, p_limit: limit, p_cursor: cursor }),
+    });
+    if (!response || !Array.isArray(response.items) || typeof response.has_more !== 'boolean') {
+      throw new Error('ساختار پاسخ جست‌وجو با قرارداد دیباچه سازگار نیست.');
+    }
+    if (response.next_cursor !== null && response.next_cursor !== undefined && typeof response.next_cursor !== 'string') {
+      throw new Error('نشانگر صفحه بعد معتبر نیست.');
+    }
+    return {
+      items: response.items.map(mapSearchHit),
+      nextCursor: response.next_cursor || null,
+      hasMore: response.has_more,
+      query: typeof response.query === 'string' ? response.query : query,
+    };
+  },
+
+  async getDetail(bookId: number): Promise<BookDetail | null> {
+    if (!Number.isSafeInteger(bookId) || bookId < 1) throw new Error('شناسه کتاب معتبر نیست.');
+    const filter = encodeURIComponent(String(bookId));
+    const [books, chapters] = await Promise.all([
+      request<DbBookDetail[]>(`/rest/v1/books?select=id,slug,title,author,original_title,category,tags,publish_year,summary,main_idea,suitable_for,key_points,practical_actions,accent_color,cover_url,is_editor_choice,is_classic,is_new,is_book_of_day,sort_order&id=eq.${filter}&status=eq.published&limit=1`, { method: 'GET' }),
+      request<DbChapterMetadata[]>(`/rest/v1/book_chapters?select=id,chapter_number,title&book_id=eq.${filter}&order=chapter_number.asc`, { method: 'GET' }),
+    ]);
+    if (!books.length) return null;
+    return mapDetail(books[0], chapters);
+  },
+
+  async getChapter(bookId: number, chapterNumber: number): Promise<BookChapterContent | null> {
+    if (!Number.isSafeInteger(bookId) || bookId < 1 || !Number.isSafeInteger(chapterNumber) || chapterNumber < 1) {
+      throw new Error('شناسه کتاب یا شماره فصل معتبر نیست.');
+    }
+    const book = encodeURIComponent(String(bookId));
+    const chapter = encodeURIComponent(String(chapterNumber));
+    const rows = await request<DbChapterContent[]>(
+      `/rest/v1/book_chapters?select=book_id,chapter_number,title,content,books!inner(status)&book_id=eq.${book}&chapter_number=eq.${chapter}&books.status=eq.published&limit=1`,
+      { method: 'GET' },
+    );
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      bookId: requiredNumber(row.book_id, 'book_id'),
+      chapterNumber: requiredNumber(row.chapter_number, 'chapter_number'),
+      title: requiredString(row.title, 'title'),
+      content: requiredString(row.content, 'content'),
+    };
+  },
+});
+
+/** Adapter for the existing authenticated/anonymous Supabase request helper. */
+export const createSupabaseCatalogClient = (
+  config: SupabaseConfig,
+  supabaseRequest: <T>(config: SupabaseConfig, path: string, init: RequestInit) => Promise<T>,
+) => createCatalogDataClient(<T>(path: string, init: CatalogRequestInit) =>
+  supabaseRequest<T>(config, path, init));
