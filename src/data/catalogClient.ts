@@ -151,16 +151,17 @@ const mapChapterMetadata = (value: unknown): BookChapterMetadata => {
 };
 
 const mapSearchHit = (value: unknown): SearchBookHit => {
-  if (!value || typeof value !== 'object') throw new Error('نتیجه جست‌وجو معتبر نیست.');
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('نتیجه جست‌وجو معتبر نیست.');
   const row = value as SearchRpcItem;
+  const originalTitle = row.original_title == null ? undefined : requiredString(row.original_title, 'original_title');
   return {
     id: requiredPositiveInteger(row.id, 'id'),
     title: requiredString(row.title, 'title'),
     author: requiredString(row.author, 'author'),
     category: requiredString(row.category, 'category'),
     tags: requiredStringArray(row.tags, 'tags'),
-    summaryExcerpt: typeof row.summary_excerpt === 'string' ? row.summary_excerpt : '',
-    ...(typeof row.original_title === 'string' && row.original_title ? { originalTitle: row.original_title } : {}),
+    summaryExcerpt: requiredString(row.summary_excerpt, 'summary_excerpt'),
+    ...(originalTitle ? { originalTitle } : {}),
   };
 };
 
