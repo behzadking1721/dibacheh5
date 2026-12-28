@@ -1,0 +1,113 @@
+-- Security acceptance tests for the actual Dibacheh admin-helper migration.
+-- Run after the original admin-books migration and 20261228130000 migration.
+-- All assertions execute only in a disposable PostgreSQL 17 CI database.
+
+do $$
+declare v_count integer; v_definer boolean; v_config text[];
+begin
+  if to_regprocedure('public.is_dibacheh_admin()') is not null then
+    raise exception 'Old public admin helper must be removed';
+  end if;
+  if to_regprocedure('private.is_dibacheh_admin()') is null then
+    raise exception 'Private admin helper is missing';
+  end if;
+  select p.prosecdef, p.proconfig into v_definer, v_config
+  from pg_proc p where p.oid = 'private.is_dibacheh_admin()'::regprocedure;
+  if not v_definer then raise exception 'Private helper must be SECURITY DEFINER'; end if;
+  if not ('search_path=""' = any(coalesce(v_config, '{}'::text[]))) then
+    raise exception 'Private helper must use an empty search_path: %', v_config;
+  end if;
+  if not has_schema_privilege('anon', 'private', 'USAGE')
+     or not has_schema_privilege('authenticated', 'private', 'USAGE') then
+    raise exception 'RLS caller roles need private schema USAGE';
+  end if;
+  if not has_function_privilege('anon', 'private.is_dibacheh_admin()', 'EXECUTE')
+     or not has_function_privilege('authenticated', 'private.is_dibacheh_admin()', 'EXECUTE') then
+    raise exception 'RLS caller roles need helper EXECUTE';
+  end if;
+  select count(*) into v_count from pg_policies
+  where (coalesce(qual, '') || ' ' || coalesce(with_check, '')) ilike '%is_dibacheh_admin%'
+    and (coalesce(qual, '') || ' ' || coalesce(with_check, '')) not ilike '%public.is_dibacheh_admin%';
+  if v_count <> 12 then raise exception 'Expected 12 policies to use private helper, found %', v_count; end if;
+  if exists (
+    select 1 from pg_policies
+    where coalesce(qual, '') ilike '%public.is_dibacheh_admin%'
+       or coalesce(with_check, '') ilike '%public.is_dibacheh_admin%'
+  ) then raise exception 'At least one policy still references public helper'; end if;
+end $$;
+
+insert into auth.users (id) values
+  ('00000000-0000-0000-0000-000000000001'),
+  ('00000000-0000-0000-0000-000000000002')
+on conflict do nothing;
+insert into public.admin_users (user_id, email)
+values ('00000000-0000-0000-0000-000000000002', 'admin@dibacheh.test')
+on conflict (user_id) do nothing;
+
+insert into public.books (slug,title,author,category,status) values
+  ('published-security-fixture','Published fixture','Author','Test','published'),
+  ('draft-security-fixture','Draft fixture','Author','Test','draft')
+on conflict (slug) do nothing;
+insert into public.book_chapters (book_id,chapter_number,title,content)
+select id,1,'Fixture chapter','Test content'
+from public.books where slug in ('published-security-fixture','draft-security-fixture')
+on conflict (book_id,chapter_number) do nothing;
+
+set role anon;
+set request.jwt.claim.sub = '';
+do $$
+declare v_count integer;
+begin
+  if private.is_dibacheh_admin() then raise exception 'anon unexpectedly passed admin check'; end if;
+  select count(*) into v_count from public.books;
+  if v_count <> 1 then raise exception 'anon should see one published book, saw %', v_count; end if;
+  select count(*) into v_count from public.book_chapters;
+  if v_count <> 1 then raise exception 'anon should see one published chapter, saw %', v_count; end if;
+end $$;
+reset role;
+
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+do $$
+declare v_count integer; v_denied boolean := false;
+begin
+  if private.is_dibacheh_admin() then raise exception 'non-admin unexpectedly passed admin check'; end if;
+  select count(*) into v_count from public.books;
+  if v_count <> 1 then raise exception 'non-admin should see one published book, saw %', v_count; end if;
+  begin
+    insert into public.books (slug,title,author,category,status)
+    values ('blocked-non-admin','Blocked','Author','Test','draft');
+  exception when insufficient_privilege then v_denied := true;
+  end;
+  if not v_denied then raise exception 'non-admin book insert was not denied'; end if;
+  v_denied := false;
+  begin
+    insert into storage.objects (bucket_id,name) values ('book-covers','blocked.png');
+  exception when insufficient_privilege then v_denied := true;
+  end;
+  if not v_denied then raise exception 'non-admin cover upload was not denied'; end if;
+end $$;
+reset role;
+
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+do $$
+declare v_count integer; v_id bigint;
+begin
+  if not private.is_dibacheh_admin() then raise exception 'admin failed admin check'; end if;
+  select count(*) into v_count from public.books;
+  if v_count <> 2 then raise exception 'admin should see both books, saw %', v_count; end if;
+  v_id := public.save_dibacheh_book(
+    jsonb_build_object('slug','admin-saved-security-fixture','title','Admin saved fixture',
+      'author','Admin','category','Test','status','draft'),
+    jsonb_build_array(jsonb_build_object('title','Admin chapter','content','Saved safely'))
+  );
+  if not exists (select 1 from public.book_chapters
+    where book_id = v_id and chapter_number = 1 and content = 'Saved safely') then
+    raise exception 'admin save RPC did not persist its chapter';
+  end if;
+  insert into storage.objects (bucket_id,name) values ('book-covers','admin-cover.png');
+end $$;
+reset role;
+
+select 'Dibacheh private admin-helper security tests passed' as result;
