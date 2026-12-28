@@ -65,64 +65,31 @@ $$;
 select 'Persian search SQL prototype tests passed' as result;
 
 
--- Multi-word scoring must match the current TypeScript ranking contract.
+
+-- The same JSON fixture file is consumed by the TypeScript parity test.
+create temporary table dibacheh_search_fixtures as
+select :'search_fixtures'::jsonb as data;
+
 do $$
 declare
+  v_case jsonb;
   v_score numeric;
+  v_expected numeric;
 begin
-  v_score := dibacheh_search_prototype.search_score(
-    'کتاب',
-    '[{"field":"title","text":"کتاب","weight":12}]'::jsonb
-  );
-  if v_score <> 78 then
-    raise exception 'Exact title score expected 78 (48 + phrase bonus), got %', v_score;
-  end if;
+  for v_case in
+    select jsonb_array_elements(data->'cases')
+    from dibacheh_search_fixtures
+  loop
+    v_score := dibacheh_search_prototype.search_score(
+      v_case->>'query',
+      v_case->'fields'
+    );
+    v_expected := (v_case->>'expectedScore')::numeric;
 
-  v_score := dibacheh_search_prototype.search_score(
-    'عادات کلیر',
-    '[
-      {"field":"title","text":"عادات اتمی","weight":12},
-      {"field":"author","text":"جیمز کلیر","weight":9}
-    ]'::jsonb
-  );
-  if v_score <> 58.5 then
-    raise exception 'All words across different fields expected 58.5, got %', v_score;
-  end if;
-
-  v_score := dibacheh_search_prototype.search_score(
-    'تمرکز',
-    '[
-      {"field":"title","text":"تمرکز","weight":12},
-      {"field":"author","text":"تمرکز","weight":9},
-      {"field":"category","text":"تمرکز","weight":7}
-    ]'::jsonb
-  );
-  if v_score <> 89.8 then
-    raise exception 'Top-three field contribution plus title phrase bonus expected 89.8, got %', v_score;
-  end if;
-
-  v_score := dibacheh_search_prototype.search_score(
-    'عادات اتمی',
-    '[{"field":"title","text":"عادات اتمی","weight":12}]'::jsonb
-  );
-  if v_score <> 96 then
-    raise exception 'Exact title phrase bonus expected 96, got %', v_score;
-  end if;
-
-  v_score := dibacheh_search_prototype.search_score(
-    'عادات ناموجود',
-    '[{"field":"title","text":"عادات اتمی","weight":12}]'::jsonb
-  );
-  if v_score <> 0 then
-    raise exception 'Every query word must match; expected 0, got %', v_score;
-  end if;
-
-  v_score := dibacheh_search_prototype.search_score(
-    '   ',
-    '[{"field":"title","text":"کتاب","weight":12}]'::jsonb
-  );
-  if v_score <> 1 then
-    raise exception 'Empty query score expected 1, got %', v_score;
-  end if;
+    if abs(v_score - v_expected) > 0.000001 then
+      raise exception 'Parity fixture "%" expected %, got %',
+        v_case->>'name', v_expected, v_score;
+    end if;
+  end loop;
 end;
 $$;
