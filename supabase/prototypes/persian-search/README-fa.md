@@ -94,3 +94,16 @@ Workflow یک دیتابیس موقت PostgreSQL ایجاد می‌کند، سپ
 - CI عمومی موفق: run #81؛ PostgreSQL 17 prototype موفق: run #68.
 - اجرای اولیه یک خطای واقعی در رفتار query خالی پیدا کرد؛ تابع اصلاح شد و اجرای نهایی روی آخرین commit موفق است.
 - هنوز RPC عمومی، cursor pagination، tie-break فارسی و RLS پیاده‌سازی نشده‌اند؛ هیچ تغییری در Supabase Production انجام نشده است.
+
+
+## مرحله ۶G — RPC، صفحه‌بندی و RLS
+
+- فایل 06-search-rpc.sql تابع آزمایشی search_books(query, limit, cursor) را با SECURITY INVOKER می‌سازد.
+- خروجی RPC فقط metadata سبک کارت کتاب را شامل می‌شود و متن کامل فصل‌ها را بازنمی‌گرداند.
+- کتاب‌های draft در RPC عمومی دیده نمی‌شوند؛ RLS برای منبع و جداول مشتق‌شده در تست نقش‌ها فعال است.
+- cursor نسخه‌دار و به query نرمال‌شده متصل است؛ cursor نامعتبر و cursor متعلق به query دیگر رد می‌شود.
+- ترتیب جست‌وجوی غیرخالی: امتیاز نزولی، عنوان با ICU Persian collation، سپس شناسه کتاب. query خالی ترتیب شناسه را حفظ می‌کند.
+- فایل 06-search-rpc.test.sql کل corpus رتبه‌بندی TypeScript را با پیمایش چندصفحه‌ای RPC مقایسه می‌کند و تکرار/جاافتادگی، projection، limit و نقش‌های anon/authenticated/admin را می‌سنجد.
+- workflow PostgreSQL 17 موقت این دو فایل را پس از مرحله ۶F اجرا می‌کند.
+- این مرحله فقط prototype است؛ هیچ RPC، migration، extension، RLS policy یا تغییر داده‌ای به Supabase Production اضافه نشده است.
+- محدودیت: role test ساده PostgreSQL جایگزین آزمون JWT و auth واقعی Supabase نیست؛ parity ICU و محدودیت snapshot باید از خروجی CI تأیید شوند.
