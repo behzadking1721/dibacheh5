@@ -2,13 +2,13 @@
 -- Disposable PostgreSQL 17 CI only. NEVER run in Supabase Production.
 
 -- Create disposable role identities before explicit grants below.
-do $
+do $roles$
 begin
   if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
   if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
   if not exists (select 1 from pg_roles where rolname='dibacheh_test_admin') then create role dibacheh_test_admin nologin; end if;
 end;
-$;
+$roles$;
 
 -- A deterministic ICU Persian collation is used for the same title tie-break
 -- intent as String.localeCompare(title, 'fa') in the current TypeScript client.
