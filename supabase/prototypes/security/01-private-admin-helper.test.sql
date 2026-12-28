@@ -96,7 +96,7 @@ begin
   exception when insufficient_privilege then v_denied := true;
   end;
   if not v_denied then raise exception 'non-admin save RPC was not denied'; end if;
-end $;
+end $$;
 reset role;
 
 set role authenticated;
