@@ -14,27 +14,29 @@ as $$
         translate(
           translate(
             translate(
-              lower(coalesce(p_text, '')),
-              'يىكةؤأإآ',
-              'ییکهوااا'
+              translate(
+                lower(coalesce(p_text, '')),
+                'يىكةؤأإآ',
+                'ییکهوااا'
+              ),
+              U&'\064B\064C\064D\064E\064F\0650\0651\0652\0670',
+              ''
             ),
-            U&'\064B\064C\064D\064E\064F\0650\0651\0652\0670',
-            ''
+            '‌‍',
+            '  '
           ),
-          '‌‍',
-          '  '
+          '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
+          '01234567890123456789'
         ),
-        '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
-        '01234567890123456789'
+        '[^[:alnum:][:space:]]',
+        ' ',
+        'g'
       ),
-      '[^[:alnum:][:space:]]',
+      '[[:space:]]+',
       ' ',
       'g'
-    ),
-    '[[:space:]]+',
-    ' ',
-    'g'
-  ));
+    )
+  );
 $$;
 
 -- True when two strings differ by at most one insertion, deletion or substitution.
