@@ -86,7 +86,17 @@ begin
   exception when insufficient_privilege then v_denied := true;
   end;
   if not v_denied then raise exception 'non-admin cover upload was not denied'; end if;
-end $$;
+
+  v_denied := false;
+  begin
+    perform public.save_dibacheh_book(
+      jsonb_build_object('slug','blocked-save-non-admin','title','Blocked','author','User','category','Test'),
+      '[]'::jsonb
+    );
+  exception when insufficient_privilege then v_denied := true;
+  end;
+  if not v_denied then raise exception 'non-admin save RPC was not denied'; end if;
+end $;
 reset role;
 
 set role authenticated;
