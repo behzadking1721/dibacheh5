@@ -44,3 +44,17 @@ Workflow یک دیتابیس موقت PostgreSQL ایجاد می‌کند، سپ
 - تست‌های واحد برای اولویت token دقیق اضافه شدند.
 - CI نهایی روی آخرین commit در هر دو رویداد push و pull_request موفق است: Bun tests، TypeScript، Production build و PostgreSQL 17 prototype.
 - این نتیجه به snapshot ثابت فعلی محدود است؛ tie-break زبانی فارسی در SQL/RPC هنوز پیاده‌سازی نشده است.
+
+
+## مرحله ۶D — سند جست‌وجوی مشتق‌شده
+
+- `03-search-document.sql` جدول آزمایشی `dibacheh_search_prototype.search_documents` و تابع ساخت فیلدهای قابل جست‌وجو را تعریف می‌کند.
+- برای هر کتاب فقط یک ردیف نگهداری می‌شود؛ شناسه کتاب کلید اصلی است.
+- `search_fields` آرایه JSONB از فیلدهای جداگانه با وزن دقیق منطق فعلی TypeScript است؛ متن فصل‌ها نیز در همان سند مشتق‌شده قرار می‌گیرد.
+- `source_fingerprint` با MD5 از JSON منبع برای تشخیص تغییر محاسبه می‌شود؛ این fingerprint ابزار تشخیص تغییر است، نه سازوکار امنیتی.
+- `field_count` ستون generated است. زمان آخرین بازسازی در `indexed_at` ثبت می‌شود.
+- تابع `upsert_search_document` فقط سند جدید/تغییرکرده را درج یا به‌روزرسانی می‌کند؛ اگر منبع بدون تغییر باشد، timestamp دست‌نخورده می‌ماند.
+- هیچ trigger، FK به جدول اصلی، RPC، GIN/trigram index یا دسترسی Data API در این مرحله ساخته نشده است.
+- schema خصوصی آزمایشی از PUBLIC دسترسی نمی‌گیرد. در Production، مجوزهای نقش‌ها و RLS باید جداگانه طراحی و ممیزی شوند.
+- تست backfill، parity امتیازها، idempotency، تغییر سند، حذف آزمایشی و اندازه ذخیره‌سازی را می‌سنجد.
+- تمام این موارد فقط روی PostgreSQL موقت GitHub Actions اجرا می‌شوند.
