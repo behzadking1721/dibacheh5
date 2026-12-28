@@ -189,4 +189,30 @@ describe('catalog data client contract', () => {
       await expect(client.getChapter(7, 2)).rejects.toThrow();
     }
   });
+
+  test('search rejects non-positive, fractional and unsafe book identifiers', async () => {
+    for (const id of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+      const client = createCatalogDataClient(async <T>() => ({
+        items: [{ id, title: 'کار عمیق', author: 'نویسنده', category: 'کسب‌وکار', tags: [], summary_excerpt: '' }],
+        has_more: false,
+      } as T));
+      await expect(client.search('کار عمیق')).rejects.toThrow('id');
+    }
+  });
+
+  test('detail rejects malformed identity, nullable strings and boolean fields', async () => {
+    const invalidRows = [
+      { ...detailRow, id: 7.5 },
+      { ...detailRow, original_title: 42 },
+      { ...detailRow, cover_url: { url: 'not-a-string' } },
+      { ...detailRow, accent_color: 123 },
+      { ...detailRow, is_classic: 'false' },
+    ];
+
+    for (const row of invalidRows) {
+      const client = createCatalogDataClient(async <T>(path) =>
+        (path.includes('/books?') ? [row] : []) as T);
+      await expect(client.getDetail(7)).rejects.toThrow();
+    }
+  });
 });
