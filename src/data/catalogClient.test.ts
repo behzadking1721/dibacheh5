@@ -61,6 +61,12 @@ describe('catalog data client contract', () => {
     await expect(client.search('x'.repeat(201))).rejects.toThrow('۲۰۰ نویسه');
     const badClient = createCatalogDataClient(async <T>() => ({ items: 'not-an-array', has_more: false } as T));
     await expect(badClient.search('عبارت')).rejects.toThrow('ساختار پاسخ جست‌وجو');
+
+    const badTagsClient = createCatalogDataClient(async <T>() => ({
+      items: [{ id: 7, title: 'کار عمیق', author: 'نویسنده', category: 'کسب‌وکار', tags: ['معتبر', false] }],
+      has_more: false,
+    } as T));
+    await expect(badTagsClient.search('کار عمیق')).rejects.toThrow('tags');
   });
 
   test('detail loads book metadata and chapter titles only, sorted by chapter number', async () => {
@@ -80,15 +86,38 @@ describe('catalog data client contract', () => {
     expect(detail?.chapters.map((chapter) => chapter.chapterNumber)).toEqual([1, 2]);
     expect(detail?.chapters[0]).toEqual({ id: 1, chapterNumber: 1, title: 'بخش اول' });
     expect(calls).toHaveLength(2);
+    expect(calls[0]).toContain('/books?');
+    expect(calls[1]).toContain('/book_chapters?');
     expect(calls.some((path) => path.includes('content'))).toBe(false);
     expect(detail && 'content' in detail.chapters[0]).toBe(false);
   });
 
-  test('detail returns null for missing or unpublished books', async () => {
-    const request: CatalogRequest = async <T>(path) =>
-      (path.includes('/books?') ? [] : []) as T;
+  test('detail returns null for missing or unpublished books without requesting chapters', async () => {
+    const calls: string[] = [];
+    const request: CatalogRequest = async <T>(path) => {
+      calls.push(path);
+      return (path.includes('/books?') ? [] : []) as T;
+    };
     const client = createCatalogDataClient(request);
     await expect(client.getDetail(999)).resolves.toBeNull();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain('/books?');
+  });
+
+  test('detail rejects malformed tags, key points and practical actions', async () => {
+    const invalidFields = [
+      { field: 'tags', value: ['تمرکز', 7] },
+      { field: 'key_points', value: { text: 'not an array' } },
+      { field: 'practical_actions', value: ['اقدام اول', null] },
+    ] as const;
+
+    for (const invalid of invalidFields) {
+      const row = { ...detailRow, [invalid.field]: invalid.value };
+      const request: CatalogRequest = async <T>(path) =>
+        (path.includes('/books?') ? [row] : []) as T;
+      const client = createCatalogDataClient(request);
+      await expect(client.getDetail(7)).rejects.toThrow(invalid.field);
+    }
   });
 
   test('chapter content is fetched separately and only for the requested chapter', async () => {
