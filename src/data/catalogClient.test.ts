@@ -142,4 +142,46 @@ describe('catalog data client contract', () => {
     await expect(client.getChapter(7, 0)).rejects.toThrow('شماره فصل معتبر نیست');
     expect(called).toBe(false);
   });
+
+  test('detail rejects malformed chapter metadata before sorting or mapping', async () => {
+    const invalidChapters = [
+      [{ id: 'bad-id', chapter_number: 1, title: 'بخش اول' }],
+      [{ id: 1, chapter_number: 0, title: 'شماره نامعتبر' }],
+      [{ id: 1, chapter_number: 1.5, title: 'شماره اعشاری' }],
+      [{ id: 1, chapter_number: 1, title: null }],
+    ];
+
+    for (const chapters of invalidChapters) {
+      const request: CatalogRequest = async <T>(path) =>
+        (path.includes('/books?') ? [detailRow] : chapters) as T;
+      const client = createCatalogDataClient(request);
+      await expect(client.getDetail(7)).rejects.toThrow();
+    }
+  });
+
+  test('chapter content rejects non-array and malformed response payloads', async () => {
+    const malformedResponses: unknown[] = [
+      { book_id: 7, chapter_number: 2, title: 'بخش دوم', content: 'متن' },
+      [{ book_id: 7, chapter_number: 2, title: 'بخش دوم' }],
+      [{ book_id: 7, chapter_number: 2, title: null, content: 'متن' }],
+      [{ book_id: 7, chapter_number: 2, title: 'بخش دوم', content: null }],
+    ];
+
+    for (const response of malformedResponses) {
+      const client = createCatalogDataClient(async <T>() => response as T);
+      await expect(client.getChapter(7, 2)).rejects.toThrow();
+    }
+  });
+
+  test('chapter content rejects a row that does not match the requested book and chapter', async () => {
+    const mismatchedRows = [
+      { book_id: 8, chapter_number: 2, title: 'بخش دوم', content: 'متن' },
+      { book_id: 7, chapter_number: 3, title: 'بخش سوم', content: 'متن' },
+    ];
+
+    for (const row of mismatchedRows) {
+      const client = createCatalogDataClient(async <T>() => [row] as T);
+      await expect(client.getChapter(7, 2)).rejects.toThrow();
+    }
+  });
 });
