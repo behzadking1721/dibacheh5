@@ -45,8 +45,8 @@ begin
   select search_fields into v_doc
   from dibacheh_search_prototype.search_documents where book_id=901;
   if not exists (
-    select 1 from jsonb_array_elements(v_doc) f
-    where f->>'field'='chapterContent' and f->>'text'='متن فصل اول'
+    select 1 from jsonb_array_elements(v_doc) as fields(field)
+    where field->>'field'='chapterContent' and field->>'text'='متن فصل اول'
   ) then
     raise exception 'Chapter INSERT did not refresh chapter content';
   end if;
@@ -68,8 +68,8 @@ begin
   select search_fields into v_doc
   from dibacheh_search_prototype.search_documents where book_id=901;
   if not exists (
-    select 1 from jsonb_array_elements(v_doc) f
-    where f->>'field'='title' and f->>'text'='کتاب آزمایشی یک ویرایش‌شده'
+    select 1 from jsonb_array_elements(v_doc) as fields(field)
+    where field->>'field'='title' and field->>'text'='کتاب آزمایشی یک ویرایش‌شده'
   ) then
     raise exception 'Book UPDATE did not refresh title';
   end if;
@@ -81,8 +81,8 @@ begin
   select search_fields into v_doc
   from dibacheh_search_prototype.search_documents where book_id=901;
   if not exists (
-    select 1 from jsonb_array_elements(v_doc) f
-    where f->>'field'='chapterContent' and f->>'text'='متن فصل ویرایش‌شده'
+    select 1 from jsonb_array_elements(v_doc) as fields(field)
+    where field->>'field'='chapterContent' and field->>'text'='متن فصل ویرایش‌شده'
   ) then
     raise exception 'Chapter UPDATE did not refresh content';
   end if;
@@ -94,16 +94,16 @@ begin
   select search_fields into v_doc
   from dibacheh_search_prototype.search_documents where book_id=901;
   if exists (
-    select 1 from jsonb_array_elements(v_doc) f
-    where f->>'field'='chapterContent' and f->>'text'='متن فصل ویرایش‌شده'
+    select 1 from jsonb_array_elements(v_doc) as fields(field)
+    where field->>'field'='chapterContent' and field->>'text'='متن فصل ویرایش‌شده'
   ) then
     raise exception 'Old parent retained a moved chapter';
   end if;
   select search_fields into v_doc
   from dibacheh_search_prototype.search_documents where book_id=902;
   if not exists (
-    select 1 from jsonb_array_elements(v_doc) f
-    where f->>'field'='chapterContent' and f->>'text'='متن فصل ویرایش‌شده'
+    select 1 from jsonb_array_elements(v_doc) as fields(field)
+    where field->>'field'='chapterContent' and field->>'text'='متن فصل ویرایش‌شده'
   ) then
     raise exception 'New parent did not receive moved chapter';
   end if;
@@ -113,8 +113,8 @@ begin
   select search_fields into v_doc
   from dibacheh_search_prototype.search_documents where book_id=902;
   if exists (
-    select 1 from jsonb_array_elements(v_doc) f
-    where f->>'field'='chapterContent' and f->>'text'='متن فصل ویرایش‌شده'
+    select 1 from jsonb_array_elements(v_doc) as fields(field)
+    where field->>'field'='chapterContent' and field->>'text'='متن فصل ویرایش‌شده'
   ) then
     raise exception 'Chapter DELETE left stale content in its parent';
   end if;
