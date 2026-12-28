@@ -10,6 +10,20 @@ begin
 end;
 $roles$;
 
+-- HMAC signing is available only in this disposable PostgreSQL prototype.
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+
+-- The signing key is never granted to API roles. A SECURITY DEFINER RPC reads it.
+create table if not exists dibacheh_search_prototype.cursor_signing_secrets (
+  singleton boolean primary key default true check (singleton),
+  secret bytea not null
+);
+insert into dibacheh_search_prototype.cursor_signing_secrets(singleton, secret)
+values (true, extensions.gen_random_bytes(32))
+on conflict (singleton) do nothing;
+revoke all on dibacheh_search_prototype.cursor_signing_secrets from public, anon, authenticated;
+
 -- A deterministic ICU Persian collation is used for the same title tie-break
 -- intent as String.localeCompare(title, 'fa') in the current TypeScript client.
 create collation if not exists dibacheh_search_prototype.fa_search
@@ -81,13 +95,18 @@ create or replace function dibacheh_search_prototype.search_books(
 returns jsonb
 language plpgsql
 stable
-security invoker
-set search_path = pg_catalog, dibacheh_search_prototype
+security definer
+set search_path = pg_catalog, dibacheh_search_prototype, extensions
 as $$
 declare
   v_query text := dibacheh_search_prototype.normalize_fa(coalesce(p_query, ''));
   v_query_hash text;
   v_cursor jsonb;
+  v_cursor_envelope jsonb;
+  v_cursor_payload_text text;
+  v_cursor_payload_b64 text;
+  v_cursor_signature text;
+  v_cursor_secret bytea;
   v_cursor_id bigint;
   v_cursor_score numeric;
   v_cursor_title text;
@@ -109,20 +128,43 @@ begin
 
   if p_cursor is not null then
     begin
-      v_cursor := convert_from(decode(p_cursor, 'base64'), 'UTF8')::jsonb;
-      if v_cursor->>'v' <> '1'
-         or v_cursor->>'query_hash' <> v_query_hash
-         or coalesce(v_cursor->>'id','') !~ '^[0-9]+$'
+      v_cursor_envelope := convert_from(decode(p_cursor, 'base64'), 'UTF8')::jsonb;
+      v_cursor_payload_b64 := v_cursor_envelope->>'p';
+      v_cursor_signature := v_cursor_envelope->>'s';
+
+      if coalesce(v_cursor_payload_b64, '') = ''
+         or coalesce(v_cursor_signature, '') !~ '^[0-9a-f]{64}$'
       then
-        raise exception 'Cursor does not match this query or is malformed';
+        raise exception 'Cursor envelope is incomplete';
+      end if;
+
+      v_cursor_payload_text := convert_from(decode(v_cursor_payload_b64, 'base64'), 'UTF8');
+      select secret into strict v_cursor_secret
+      from dibacheh_search_prototype.cursor_signing_secrets
+      where singleton = true;
+
+      if encode(extensions.hmac(convert_to(v_cursor_payload_text, 'UTF8'), v_cursor_secret, 'sha256'), 'hex')
+           <> v_cursor_signature
+      then
+        raise exception 'Cursor signature is invalid';
+      end if;
+
+      v_cursor := v_cursor_payload_text::jsonb;
+      -- Explicitly require every field. Avoid SQL three-valued NULL logic.
+      if coalesce(v_cursor->>'v', '') <> '1'
+         or coalesce(v_cursor->>'query_hash', '') <> v_query_hash
+         or coalesce(v_cursor->>'id', '') !~ '^[0-9]+$'
+      then
+        raise exception 'Cursor payload is incomplete or belongs to another query';
       end if;
       v_cursor_id := (v_cursor->>'id')::bigint;
 
       if v_query <> '' then
-        if coalesce(v_cursor->>'score','') !~ '^-?[0-9]+(\.[0-9]+)?$'
-           or v_cursor->>'title' is null
+        if coalesce(v_cursor->>'score','') !~ '^-?[0-9]+(\\.[0-9]+)?$'
+           or not (v_cursor ? 'title')
+           or jsonb_typeof(v_cursor->'title') <> 'string'
         then
-          raise exception 'Cursor ranking position is malformed';
+          raise exception 'Cursor ranking position is incomplete';
         end if;
         v_cursor_score := (v_cursor->>'score')::numeric;
         v_cursor_title := v_cursor->>'title';
@@ -247,10 +289,19 @@ begin
   from visible_page;
 
   if v_has_more and v_cursor is not null then
-    v_next_cursor := replace(
-      encode(convert_to(v_cursor::text, 'UTF8'), 'base64'),
-      E'\n',
-      ''
+    v_cursor_payload_text := v_cursor::text;
+    select secret into strict v_cursor_secret
+    from dibacheh_search_prototype.cursor_signing_secrets
+    where singleton = true;
+    v_next_cursor := encode(
+      convert_to(
+        jsonb_build_object(
+          'p', encode(convert_to(v_cursor_payload_text, 'UTF8'), 'base64'),
+          's', encode(extensions.hmac(convert_to(v_cursor_payload_text, 'UTF8'), v_cursor_secret, 'sha256'), 'hex')
+        )::text,
+        'UTF8'
+      ),
+      'base64'
     );
   end if;
 
@@ -264,6 +315,7 @@ end;
 $$;
 
 revoke all on function dibacheh_search_prototype.search_books(text, integer, text) from public;
+revoke all on dibacheh_search_prototype.cursor_signing_secrets from anon, authenticated, public;
 grant usage on schema dibacheh_search_prototype to anon, authenticated, dibacheh_test_admin;
 grant usage on schema extensions to anon, authenticated, dibacheh_test_admin;
 grant select on
