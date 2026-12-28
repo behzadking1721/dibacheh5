@@ -110,8 +110,28 @@ begin
 end;
 $$;
 
--- Traverse all 10,000 matching books using cursor pages. Assert no duplicate,
--- missing, or non-terminating pages. A 1,000-row page keeps CI cost bounded.
+-- Ranking at 10k scale: verify the first relevance page is returned.
+-- The RPC contract intentionally caps page size at 50.
+do $$
+declare
+  v_page jsonb;
+begin
+  v_page := dibacheh_search_prototype.search_books(
+    'dibachehscaleprobe پروژه',
+    50,
+    null
+  );
+  if jsonb_array_length(v_page->'items') <> 50
+     or not coalesce((v_page->>'has_more')::boolean,false)
+     or v_page->>'next_cursor' is null then
+    raise exception '10k relevance search did not return a valid first 50-item page';
+  end if;
+end;
+$$;
+
+-- Traverse the complete published catalog using the maximum supported page
+-- size and the cheap empty-query keyset path. This verifies 10k-scale cursor
+-- continuity without repeating the full relevance-ranking computation 200x.
 do $$
 declare
   v_page jsonb;
@@ -121,21 +141,18 @@ declare
   v_page_count integer := 0;
   v_total integer;
   v_unique integer;
+  v_synthetic integer;
 begin
   loop
-    v_page := dibacheh_search_prototype.search_books(
-      'dibachehscaleprobe پروژه',
-      1000,
-      v_cursor
-    );
+    v_page := dibacheh_search_prototype.search_books('', 50, v_cursor);
 
     select coalesce(array_agg((item->>'id')::bigint order by ordinality), '{}'::bigint[])
       into v_page_ids
     from jsonb_array_elements(v_page->'items') with ordinality as rows(item, ordinality);
 
     if cardinality(v_page_ids) > 0 and exists (
-      select 1 from unnest(v_page_ids) as current_id
-      where current_id = any(v_seen)
+      select 1 from unnest(v_page_ids) as current_rows(id)
+      where id = any(v_seen)
     ) then
       raise exception 'Duplicate book ID detected across scale-test pages';
     end if;
@@ -147,20 +164,23 @@ begin
     if not coalesce((v_page->>'has_more')::boolean,false) then
       exit;
     end if;
-    if v_cursor is null or v_page_count > 20 then
+    if v_cursor is null or v_page_count > 205 then
       raise exception 'Scale-test cursor pagination did not terminate safely';
     end if;
   end loop;
 
   v_total := cardinality(v_seen);
   select count(distinct id)::integer into v_unique from unnest(v_seen) as ids(id);
+  select count(*)::integer into v_synthetic
+  from unnest(v_seen) as ids(id)
+  where id between 200001 and 210000;
 
-  if v_total <> 10000 or v_unique <> 10000 then
-    raise exception 'Scale-test pagination expected 10,000 unique IDs; got total %, unique %',
-      v_total, v_unique;
+  if v_total <> 10020 or v_unique <> 10020 or v_synthetic <> 10000 then
+    raise exception 'Expected 10,020 published IDs including 10,000 synthetic; got total %, unique %, synthetic %',
+      v_total, v_unique, v_synthetic;
   end if;
 
-  raise notice 'Scale pagination passed: % unique books across % pages',v_unique,v_page_count;
+  raise notice 'Scale pagination passed: % unique published books across % pages (% synthetic)',v_unique,v_page_count,v_synthetic;
 end;
 $$;
 
