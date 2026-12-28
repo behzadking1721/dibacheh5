@@ -34,3 +34,13 @@ Workflow یک دیتابیس موقت PostgreSQL ایجاد می‌کند، سپ
 - ترتیب tie-break زبانی `localeCompare('fa')` هنوز قرارداد TypeScript است و در مرحله RPC باید جداگانه پیاده‌سازی و آزموده شود.
 - snapshot یک نمونه ثابت برای CI است و داده زنده را خودکار به‌روزرسانی نمی‌کند؛ با تغییر کاتالوگ باید snapshot بازتولید شود.
 - تمام این تست‌ها روی PostgreSQL موقت GitHub Actions اجرا می‌شوند، نه Supabase Production.
+
+## نتیجه آخرین اجرای parity روی کاتالوگ واقعی
+
+- snapshot: ۲۰ کتاب و ۱۲۰ فصل منتشرشده، دریافت‌شده با query فقط‌خواندنی از Supabase.
+- query corpus: ۲۰ عبارت؛ در مجموع ۴۰۰ مقایسه امتیاز بین TypeScript و PostgreSQL.
+- نتیجه: امتیاز هر کتاب برای هر عبارت، مجموعه شناسه‌های منطبق و نزولی بودن ترتیب relevance با موفقیت تأیید شد.
+- اختلاف کشف‌شده: در SQL، اگر واژه‌ای ابتدا به‌صورت prefix و بعدتر به‌صورت token دقیق دیده می‌شد، loop زودتر prefix را برمی‌گرداند؛ TypeScript ابتدا وجود token دقیق را در کل فیلد بررسی می‌کند. تابع SQL اصلاح شد تا exact-token precedence دقیقاً با TypeScript یکسان باشد.
+- تست‌های واحد برای اولویت token دقیق اضافه شدند.
+- CI نهایی روی آخرین commit در هر دو رویداد push و pull_request موفق است: Bun tests، TypeScript، Production build و PostgreSQL 17 prototype.
+- این نتیجه به snapshot ثابت فعلی محدود است؛ tie-break زبانی فارسی در SQL/RPC هنوز پیاده‌سازی نشده است.
