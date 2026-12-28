@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "security/**"
+  workflow_dispatch:
 
 permissions:
   contents: read
