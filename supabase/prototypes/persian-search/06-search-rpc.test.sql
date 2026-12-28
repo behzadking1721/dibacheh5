@@ -42,6 +42,11 @@ declare
   v_bad_cursor boolean := false;
   v_mismatch_cursor boolean := false;
   v_card jsonb;
+  v_secret bytea;
+  v_payload_text text;
+  v_signed_cursor text;
+  v_tampered_cursor text;
+  v_tie_ids bigint[];
 begin
   -- Compare the RPC's complete ordering with the TypeScript reference corpus.
   for v_case in
@@ -111,6 +116,62 @@ begin
     v_bad_cursor := true;
   end;
   if not v_bad_cursor then raise exception 'Malformed cursor was not rejected'; end if;
+
+  -- A signed but incomplete payload must fail closed (including omitted version/hash).
+  select secret into strict v_secret
+  from dibacheh_search_prototype.cursor_signing_secrets
+  where singleton = true;
+  v_payload_text := jsonb_build_object('id','1')->>'id';
+  v_payload_text := jsonb_build_object('id','1')::text;
+  v_signed_cursor := encode(convert_to(jsonb_build_object(
+    'p', encode(convert_to(v_payload_text, 'UTF8'), 'base64'),
+    's', encode(extensions.hmac(convert_to(v_payload_text, 'UTF8'), v_secret, 'sha256'), 'hex')
+  )::text, 'UTF8'), 'base64');
+  v_bad_cursor := false;
+  begin
+    perform dibacheh_search_prototype.search_books('', 2, v_signed_cursor);
+  exception when invalid_parameter_value then
+    v_bad_cursor := true;
+  end;
+  if not v_bad_cursor then raise exception 'Signed cursor with missing required fields was accepted'; end if;
+
+  -- Altering a byte in the signature must invalidate the cursor.
+  v_page := dibacheh_search_prototype.search_books('', 1, null);
+  v_tampered_cursor := convert_from(decode(v_page->>'next_cursor', 'base64'), 'UTF8');
+  v_tampered_cursor := replace(v_tampered_cursor, '"s":"', '"s":"0');
+  v_tampered_cursor := encode(convert_to(v_tampered_cursor, 'UTF8'), 'base64');
+  v_bad_cursor := false;
+  begin
+    perform dibacheh_search_prototype.search_books('', 2, v_tampered_cursor);
+  exception when invalid_parameter_value then
+    v_bad_cursor := true;
+  end;
+  if not v_bad_cursor then raise exception 'Tampered cursor signature was accepted'; end if;
+
+  -- Enforce the documented query boundary: 200 accepted, 201 rejected.
+  perform dibacheh_search_prototype.search_books(repeat('ا', 200), 1, null);
+  v_bad_cursor := false;
+  begin
+    perform dibacheh_search_prototype.search_books(repeat('ا', 201), 1, null);
+  exception when invalid_parameter_value then
+    v_bad_cursor := true;
+  end;
+  if not v_bad_cursor then raise exception '201-character query was accepted'; end if;
+
+  -- Crafted equal-score fixtures make the Persian title tie-break observable.
+  insert into dibacheh_search_prototype.source_books(id,status,book_data)
+  values
+    (90001,'published',jsonb_build_object('title','آزمون الف','author','','category','برابری','summary','','tags','[]'::jsonb)),
+    (90002,'published',jsonb_build_object('title','آزمون ب','author','','category','برابری','summary','','tags','[]'::jsonb)),
+    (90003,'published',jsonb_build_object('title','آزمون پ','author','','category','برابری','summary','','tags','[]'::jsonb));
+  select array_agg((item->>'id')::bigint order by ordinality)
+    into v_tie_ids
+  from jsonb_array_elements(dibacheh_search_prototype.search_books('برابری', 10, null)->'items')
+    with ordinality as rows(item, ordinality)
+  where (item->>'id')::bigint between 90001 and 90003;
+  if v_tie_ids is distinct from array[90001,90002,90003]::bigint[] then
+    raise exception 'Persian equal-score title tie-break mismatch: %', v_tie_ids;
+  end if;
 
   -- Enforce limit bounds.
   begin
