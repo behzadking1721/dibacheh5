@@ -74,8 +74,8 @@ begin
     'کتاب',
     '[{"field":"title","text":"کتاب","weight":12}]'::jsonb
   );
-  if v_score <> 48 then
-    raise exception 'Exact title score expected 48, got %', v_score;
+  if v_score <> 78 then
+    raise exception 'Exact title score expected 78 (48 + phrase bonus), got %', v_score;
   end if;
 
   v_score := dibacheh_search_prototype.search_score(
@@ -97,8 +97,8 @@ begin
       {"field":"category","text":"تمرکز","weight":7}
     ]'::jsonb
   );
-  if v_score <> 59.8 then
-    raise exception 'Top-three field contribution expected 59.8, got %', v_score;
+  if v_score <> 89.8 then
+    raise exception 'Top-three field contribution plus title phrase bonus expected 89.8, got %', v_score;
   end if;
 
   v_score := dibacheh_search_prototype.search_score(
