@@ -32,7 +32,7 @@ describe('Persian search acceptance — current client baseline', () => {
 
   test('finds joined and separated spellings and tolerates a one-character typo', () => {
     expect(matchesSearch(acceptanceBook, 'عنوان ویژه')).toBe(true);
-    expect(matchesSearch(initialBooks[0], 'روانشناسی')).toBe(true);
+    expect(matchesSearch(initialBooks[1], 'روانشناسی')).toBe(true);
     expect(matchesSearch(initialBooks[0], 'اتمیی')).toBe(true);
     expect(matchesSearch(acceptanceBook, 'واژهکاملاًناموجود')).toBe(false);
   });
