@@ -136,3 +136,27 @@
 - RLS و محدودیت draft با تست واقعی اثبات شوند؛
 - query plan و زمان پاسخ با داده حجیم‌تر اندازه‌گیری شوند؛
 - fallback و offline فعلی حفظ شوند.
+
+
+## مرحله ۶F — candidate retrieval و GIN trigram (prototype)
+
+### تصمیم آزمایشی
+
+- به‌جای امتیازدهی همه اسناد، یک جدول candidate مشتق‌شده از فیلدهای قابل جست‌وجو ایجاد می‌شود؛ یک ردیف به‌ازای هر token در هر فیلد، همراه با متن نرمال‌شده کامل و نسخه بدون فاصله.
+- GIN با `pg_trgm` برای normalized text، compact text و tokenها آزمایش می‌شود. Extension در schema جداگانه `extensions` نصب می‌شود تا با تغییر جدید Supabase در schema پیش‌فرض extensionها هم‌راستا باشد؛ این فقط در PostgreSQL موقت CI است.
+- candidate retrieval باید superset باشد: تطبیق substring و compact spelling با LIKE، و typo candidate برای واژه‌های حداقل چهارحرفی با عملگر trigram. threshold اولیه 0.20 صرفاً پارامتر آزمایش است.
+- candidateها با امتیازدهی دقیق `search_score` فیلتر و مرتب می‌شوند. false positive هزینه اضافی دارد، اما false negative باعث از دست رفتن نتیجه معتبر می‌شود و قابل قبول نیست.
+- trigger پس از insert/update/delete سند مشتق‌شده، جدول candidate را در همان تراکنش refresh می‌کند.
+
+### اعتبارسنجی
+
+- snapshot ثابت: ۲۰ کتاب، ۱۲۰ فصل و ۲۰ query.
+- آزمون candidate recall شناسه‌های TypeScript را با candidate set مقایسه می‌کند؛ تمام شناسه‌های معتبر باید در candidate set حضور داشته باشند.
+- EXPLAIN فقط وجود و قابلیت استفاده از GIN trigram operator class را در fixture کوچک نشان می‌دهد؛ از آن نتیجه performance در مقیاس ۱۰هزار کتاب نمی‌گیریم.
+- threshold، candidate inflation، false positives، query plan واقعی و هزینه نگهداری index باید با dataset حجیم‌تر ارزیابی شوند.
+
+### مرزها
+
+- این prototype هنوز RPC عمومی، cursor pagination، tie-break فارسی، RLS policy یا migration Production نیست.
+- هیچ extension، table، trigger، index یا function در Supabase Production ایجاد یا تغییر نکرده است.
+- مرحله بعد: RPC جست‌وجوی published، امتیازدهی دقیق، cursor پایدار و تست دسترسی anon/authenticated/admin در PostgreSQL آزمایشی.
