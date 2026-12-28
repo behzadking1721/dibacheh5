@@ -1,0 +1,53 @@
+name: PostgreSQL Prototype
+
+on:
+  push:
+    branches:
+      - "prototype/**"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: postgres-prototype-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  postgres-prototype:
+    name: PostgreSQL Persian search prototype tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: dibacheh_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d dibacheh_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Generate TypeScript real-catalog reference results
+        run: bun scripts/generate-search-parity.ts
+      - name: Run isolated SQL prototype
+        env:
+          PGPASSWORD: postgres
+        run: |
+          FIXTURES="$(cat supabase/prototypes/persian-search/fixtures.json)"
+          psql -h localhost -U postgres -d dibacheh_test -v ON_ERROR_STOP=1 -f supabase/prototypes/persian-search/01-functions.sql
+          psql -h localhost -U postgres -d dibacheh_test -v ON_ERROR_STOP=1 -v search_fixtures="$FIXTURES" -f supabase/prototypes/persian-search/01-functions.test.sql
+          psql -h localhost -U postgres -d dibacheh_test -v ON_ERROR_STOP=1 -f supabase/prototypes/persian-search/02-real-catalog-parity.test.sql
+          psql -h localhost -U postgres -d dibacheh_test -v ON_ERROR_STOP=1 -f supabase/prototypes/persian-search/03-search-document.sql
+          psql -h localhost -U postgres -d dibacheh_test -v ON_ERROR_STOP=1 -f supabase/prototypes/persian-search/03-search-document.test.sql

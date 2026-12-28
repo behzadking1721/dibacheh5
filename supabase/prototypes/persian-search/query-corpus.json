@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "description": "Fixed Persian search queries used to compare the live catalog snapshot against the current TypeScript reference.",
+  "queries": [
+    "عادات اتمی",
+    "جیمز کلیر",
+    "روان‌شناسی",
+    "روانشناسی پول",
+    "تمرکز",
+    "سیستم سریع",
+    "Atomic Habits",
+    "عادت کوچک",
+    "تغییر رفتار",
+    "دانیل کانمن",
+    "سوگیری شناختی",
+    "نهادهای فراگیر",
+    "کال نیوپورت",
+    "کار عمیق",
+    "اتمیی",
+    "عادات کلیر",
+    "کوانتوم فوتون",
+    "پدر پولدار",
+    "اثر مرکب",
+    ""
+  ]
+}
