@@ -117,14 +117,23 @@ begin
   if v_text = v_word then return p_weight * 4; end if;
   if left(v_text, char_length(v_word)) = v_word then return p_weight * 3; end if;
 
-  for v_token in
-    select token
-    from regexp_split_to_table(v_text, ' ') as token
-    where token <> ''
-  loop
-    if v_token = v_word then return p_weight * 2.5; end if;
-    if left(v_token, char_length(v_word)) = v_word then return p_weight * 2; end if;
-  end loop;
+  -- Match the TypeScript priority exactly: search all tokens for an exact
+  -- token before considering any token-prefix match.
+  if exists (
+    select 1
+    from regexp_split_to_table(v_text, ' ') as tokens(token)
+    where token = v_word
+  ) then
+    return p_weight * 2.5;
+  end if;
+
+  if exists (
+    select 1
+    from regexp_split_to_table(v_text, ' ') as tokens(token)
+    where left(token, char_length(v_word)) = v_word
+  ) then
+    return p_weight * 2;
+  end if;
 
   if strpos(v_text, v_word) > 0 then return p_weight * 1.5; end if;
 
