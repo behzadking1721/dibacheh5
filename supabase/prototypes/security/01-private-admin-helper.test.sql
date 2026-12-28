@@ -2,7 +2,7 @@
 -- Run after the original admin-books migration and 20261228130000 migration.
 -- All assertions execute only in a disposable PostgreSQL 17 CI database.
 
-do $
+do $security$
 declare
   v_count integer;
   v_definer boolean;
@@ -103,7 +103,7 @@ begin
     where coalesce(qual, '') ilike '%public.is_dibacheh_admin%'
        or coalesce(with_check, '') ilike '%public.is_dibacheh_admin%'
   ) then raise exception 'At least one policy still references public helper'; end if;
-end $$;
+end $security$;
 
 insert into auth.users (id) values
   ('00000000-0000-0000-0000-000000000001'),
