@@ -123,17 +123,6 @@ interface DbBookDetail {
   sort_order: number;
 }
 
-interface DbChapterMetadata {
-  id: number;
-  chapter_number: number;
-  title: string;
-}
-
-interface DbChapterContent extends DbChapterMetadata {
-  book_id: number;
-  content: string;
-}
-
 const requiredStringArray = (value: unknown, field: string): string[] => {
   if (!Array.isArray(value) || !value.every((item): item is string => typeof item === 'string')) {
     throw new Error(`پاسخ کاتالوگ معتبر نیست: ${field} باید آرایه‌ای از متن‌ها باشد.`);
