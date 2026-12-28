@@ -107,3 +107,14 @@ Workflow یک دیتابیس موقت PostgreSQL ایجاد می‌کند، سپ
 - workflow PostgreSQL 17 موقت این دو فایل را پس از مرحله ۶F اجرا می‌کند.
 - این مرحله فقط prototype است؛ هیچ RPC، migration، extension، RLS policy یا تغییر داده‌ای به Supabase Production اضافه نشده است.
 - محدودیت: role test ساده PostgreSQL جایگزین آزمون JWT و auth واقعی Supabase نیست؛ parity ICU و محدودیت snapshot باید از خروجی CI تأیید شوند.
+
+
+## مرحله ۶K — آزمون مقیاس مصنوعی ۱۰هزار کتاب
+
+- فایل `07-scale-benchmark.test.sql` در PostgreSQL 17 موقت GitHub Actions اجرا می‌شود.
+- ۱۰٬۰۰۰ کتاب مصنوعی و ۲۰٬۰۰۰ فصل می‌سازد و اسناد جست‌وجو و candidate index را backfill می‌کند.
+- جست‌وجوی token یکتا، استفاده احتمالی از GIN، و پیمایش تمام ۱۰٬۰۰۰ نتیجه با cursorهای ۵۰تایی را بررسی می‌کند.
+- هر تکرار، نتیجه جاافتاده، cursor نامعتبر/گم‌شده یا پایان‌نیافتن پیمایش باعث شکست CI می‌شود.
+- زمان‌ها در لاگ ثبت می‌شوند، اما threshold ثابت ندارند؛ runner اشتراکی معیار SLA Production نیست.
+- این تست صرفاً benchmark دیتابیس مصنوعی است؛ Core Web Vitals مرورگر، بار هم‌زمان کاربران، رفتار PWA و latency واقعی Production هنوز جداگانه اندازه‌گیری نشده‌اند.
+- فقط در PostgreSQL موقت CI اجرا شود؛ هرگز در Supabase Production اجرا نکنید.
