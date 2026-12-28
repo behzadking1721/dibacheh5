@@ -41,3 +41,16 @@
 - داده ثابت ۲۰ کتاب/۱۲۰ فصل است و benchmark مقیاس ۱۰هزار کتاب محسوب نمی‌شود.
 - تغییر داده بین دو درخواست صفحه‌بندی می‌تواند مجموعه نتایج را تغییر دهد؛ cursor، snapshot تراکنشی چنددرخواستی نیست.
 - هیچ اتصال frontend، RPC در Supabase، migration، extension یا deployment واقعی در این مرحله انجام نمی‌شود.
+
+
+## نتیجه نهایی آزمون مرحله ۶G — ۲۸ دسامبر ۲۰۲۶
+
+- PostgreSQL Prototype run #82 روی commit نهایی مرحله موفق شد: [run #82](https://github.com/behzadking1721/dibacheh5/actions/runs/52278979473).
+- CI عمومی run #95 نیز موفق شد: [run #95](https://github.com/behzadking1721/dibacheh5/actions/runs/52278979619).
+- ترتیب تمام ۲۰ query ثابت، با پیمایش چندصفحه‌ای و page size برابر ۴، با خروجی مرجع TypeScript برابر شد؛ در تست‌ها شناسه تکراری یا جاافتاده پیدا نشد.
+- یک false positive در candidate retrieval ابتدا به خروجی RPC راه پیدا کرد؛ scoring دقیق صفر را فیلتر نکرده بود. شرط score > 0 به RPC اضافه شد و parity کامل موفق شد.
+- RLS برای anon، authenticated و admin با موفقیت اجرا شد: anon و authenticated draft را از منبع نمی‌بینند؛ admin می‌تواند draft را از منبع بخواند؛ RPC حتی برای admin نیز draft را منتشر نمی‌کند.
+- cursor خراب و cursor متعلق به query دیگر رد شدند؛ query خالی، محدودیت اندازه صفحه و projection کارت نیز تست شدند.
+- نتیجه projection: متن کامل فصل‌ها و search_fields در خروجی کارت وجود ندارد.
+- نمونه روی ۲۰ کتاب و ۱۲۰ فصل snapshot ثابت است؛ این نتیجه benchmark مقیاس ۱۰هزار کتاب نیست و آزمون نقش‌های PostgreSQL جایگزین JWT واقعی Supabase نیست.
+- هیچ تغییر Production، frontend یا deployment انجام نشد. PR #24 همچنان Draft و ادغام‌نشده است.
