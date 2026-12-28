@@ -1,39 +1,43 @@
-# Dibacheh 6L — private admin helper security migration
+# مرحله ۶L دیباچه — انتقال تابع مدیر به schema خصوصی
 
-## Scope
+## هدف
 
-This change moves the SECURITY DEFINER admin-membership predicate from the PostgREST-exposed public schema into a non-exposed private schema. It updates catalog and Storage RLS policies and preserves public.save_dibacheh_book(jsonb,jsonb) as SECURITY INVOKER.
+تابع بررسی عضویت مدیر از schema عمومی `public` به schema غیرقابل‌نمایش در PostgREST با نام `private` منتقل می‌شود. سیاست‌های RLS کتاب‌ها، فصل‌ها، اطلاعات فهرست و فایل‌های جلد به تابع جدید متصل می‌شوند. RPC ذخیره کتاب همچنان `SECURITY INVOKER` می‌ماند.
 
-## Important deployment condition
+## شرط مهم پیش از انتشار Production
 
-Before production rollout, verify in Supabase Dashboard → API that private is NOT included in the exposed schemas. The migration grants USAGE on the schema and EXECUTE on the helper to anon and authenticated because PostgreSQL checks these privileges when RLS policies execute. This does not make the helper callable through PostgREST if the schema is not exposed. Do not add private to exposed schemas.
+در Supabase Dashboard → API باید تأیید شود که schema با نام `private` در فهرست **Exposed schemas** وجود ندارد. این schema را به فهرست schemaهای قابل‌دسترسی از Data API اضافه نکنید.
 
-The helper uses SET search_path = '' and fully qualified object names. It is owned by postgres; its execution privileges are limited to the two roles that need it for RLS and the invoker save RPC.
+به‌دلیل نحوه اجرای RLS در PostgreSQL، نقش‌های `anon` و `authenticated` برای ارزیابی policyها به مجوز `USAGE` روی schema و `EXECUTE` روی تابع نیاز دارند. این مجوزها به‌تنهایی تابع را از طریق PostgREST قابل‌فراخوانی نمی‌کنند؛ مشروط بر اینکه schema در Exposed schemas نباشد.
 
-## Files
+تابع جدید با `SECURITY DEFINER`، مالک `postgres` و `SET search_path = ''` ساخته می‌شود و تمام ارجاع‌های آن schema-qualified هستند. اجرای تابع فقط برای نقش‌هایی مجاز است که policyهای RLS به آن نیاز دارند.
 
-- supabase/migrations/20261228130000_dibacheh_private_admin_helper.sql: proposed production migration. Not applied to any live Supabase project.
-- supabase/prototypes/security/00-bootstrap.sql: minimal auth/storage role fixture for disposable PostgreSQL CI.
-- supabase/prototypes/security/01-private-admin-helper.test.sql: asserts helper placement, security-definer configuration, grants, all 12 policies, anonymous read behavior, non-admin denial, admin access, save RPC and Storage upload.
+## فایل‌ها
 
-## Test execution
+- `supabase/migrations/20261228130000_dibacheh_private_admin_helper.sql`: migration پیشنهادی Production؛ هنوز روی هیچ پروژه زنده‌ای اجرا نشده است.
+- `supabase/prototypes/security/00-bootstrap.sql`: ساخت نقش‌ها و شبیه‌ساز حداقلی auth/storage برای PostgreSQL موقت.
+- `supabase/prototypes/security/01-private-admin-helper.test.sql`: بررسی حذف تابع عمومی، تنظیمات تابع خصوصی، مجوزها، هر ۱۳ policy، خواندن عمومی، محدودیت کاربر غیرمدیر، دسترسی مدیر، RPC ذخیره کتاب و بارگذاری جلد.
+  
+## ترتیب آزمون
 
-Run only in disposable PostgreSQL 17:
-1. 00-bootstrap.sql
-2. Existing migration 20261227193800_dibacheh_admin_books.sql
-3. Proposed migration 20261228130000_dibacheh_private_admin_helper.sql
-4. 01-private-admin-helper.test.sql
+فقط در PostgreSQL 17 موقت GitHub Actions:
 
-No test connects to Supabase Production. No Auth dashboard settings are changed in this PR.
+1. اجرای `00-bootstrap.sql`
+2. اجرای migration پایه `20261227193800_dibacheh_admin_books.sql`
+3. اجرای migration پیشنهادی `20261228130000_dibacheh_private_admin_helper.sql`
+4. اجرای `01-private-admin-helper.test.sql`
 
-## Rollout gates
+این آزمون به Supabase Production وصل نمی‌شود. تنظیمات Auth نیز در این PR تغییر نمی‌کند.
 
-- PostgreSQL CI passes.
-- Review migration diff and the exact 12 policy replacements.
-- Verify private is absent from PostgREST exposed schemas in the target Supabase project.
-- Apply only after a separate explicit production approval and a backup/rollback plan.
-- Recheck anonymous read, authenticated non-admin denial, admin write, save RPC, and Storage behavior after deployment.
+## شروط عبور به Production
 
-## Known limitation
+- موفقیت کامل آزمون PostgreSQL.
+- بازبینی migration و هر ۱۳ policy تغییرکرده.
+- تأیید دستی اینکه `private` در Exposed schemas نیست.
+- تهیه backup و برنامه rollback.
+- تأیید صریح جداگانه پیش از اجرای migration در Production.
+- بررسی مجدد رفتار کاربر مهمان، کاربر عادی، مدیر، RPC ذخیره کتاب و Storage پس از انتشار.
 
-The PostgreSQL fixture validates the SQL migration and RLS behavior using a minimal auth.uid() stand-in. It is not a substitute for a live Supabase JWT/PostgREST integration test. The leaked-password protection Auth setting is a separate follow-up and remains unchanged.
+## محدودیت آزمون
+
+این fixture رفتار SQL و RLS را با تابع شبیه‌ساز `auth.uid()` آزمایش می‌کند و جایگزین آزمون یکپارچه با JWT واقعی Supabase و PostgREST نیست. قابلیت محافظت در برابر رمزهای افشاشده نیز موضوع جداگانه‌ای است و در این مرحله هنوز تغییر نکرده است.
