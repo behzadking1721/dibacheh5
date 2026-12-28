@@ -121,7 +121,6 @@ begin
   select secret into strict v_secret
   from dibacheh_search_prototype.cursor_signing_secrets
   where singleton = true;
-  v_payload_text := jsonb_build_object('id','1')->>'id';
   v_payload_text := jsonb_build_object('id','1')::text;
   v_signed_cursor := encode(convert_to(jsonb_build_object(
     'p', encode(convert_to(v_payload_text, 'UTF8'), 'base64'),
