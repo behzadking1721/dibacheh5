@@ -1,0 +1,249 @@
+{
+  "version": 1,
+  "description": "Shared parity cases consumed by Bun/TypeScript and PostgreSQL 17 CI.",
+  "cases": [
+    {
+      "name": "exact title and title phrase bonus",
+      "query": "کتاب",
+      "expectedScore": 78,
+      "fields": [
+        {
+          "field": "title",
+          "text": "کتاب",
+          "weight": 12
+        }
+      ]
+    },
+    {
+      "name": "exact author and author phrase bonus",
+      "query": "کلیر",
+      "expectedScore": 54,
+      "fields": [
+        {
+          "field": "author",
+          "text": "کلیر",
+          "weight": 9
+        }
+      ]
+    },
+    {
+      "name": "exact category and category phrase bonus",
+      "query": "روان‌شناسی",
+      "expectedScore": 40,
+      "fields": [
+        {
+          "field": "category",
+          "text": "روان‌شناسی",
+          "weight": 7
+        }
+      ]
+    },
+    {
+      "name": "exact tag",
+      "query": "تمرکز",
+      "expectedScore": 28,
+      "fields": [
+        {
+          "field": "tags",
+          "text": "تمرکز",
+          "weight": 7
+        }
+      ]
+    },
+    {
+      "name": "exact summary",
+      "query": "خلاصه",
+      "expectedScore": 16,
+      "fields": [
+        {
+          "field": "summary",
+          "text": "خلاصه",
+          "weight": 4
+        }
+      ]
+    },
+    {
+      "name": "exact original title",
+      "query": "atomic",
+      "expectedScore": 32,
+      "fields": [
+        {
+          "field": "originalTitle",
+          "text": "atomic",
+          "weight": 8
+        }
+      ]
+    },
+    {
+      "name": "exact main idea",
+      "query": "ایده",
+      "expectedScore": 12,
+      "fields": [
+        {
+          "field": "mainIdea",
+          "text": "ایده",
+          "weight": 3
+        }
+      ]
+    },
+    {
+      "name": "exact suitable for",
+      "query": "دانشجو",
+      "expectedScore": 8,
+      "fields": [
+        {
+          "field": "suitableFor",
+          "text": "دانشجو",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "name": "exact key point",
+      "query": "نکته",
+      "expectedScore": 12,
+      "fields": [
+        {
+          "field": "keyPoints",
+          "text": "نکته",
+          "weight": 3
+        }
+      ]
+    },
+    {
+      "name": "exact practical action",
+      "query": "تمرین",
+      "expectedScore": 8,
+      "fields": [
+        {
+          "field": "practicalActions",
+          "text": "تمرین",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "name": "exact chapter title",
+      "query": "عادت",
+      "expectedScore": 12,
+      "fields": [
+        {
+          "field": "chapterTitle",
+          "text": "عادت",
+          "weight": 3
+        }
+      ]
+    },
+    {
+      "name": "exact chapter content",
+      "query": "تغییر",
+      "expectedScore": 4,
+      "fields": [
+        {
+          "field": "chapterContent",
+          "text": "تغییر",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "name": "joined and separated spelling",
+      "query": "روانشناسی",
+      "expectedScore": 9.8,
+      "fields": [
+        {
+          "field": "category",
+          "text": "روان‌شناسی",
+          "weight": 7
+        }
+      ]
+    },
+    {
+      "name": "prefix plus title phrase bonus",
+      "query": "عاد",
+      "expectedScore": 66,
+      "fields": [
+        {
+          "field": "title",
+          "text": "عادات اتمی",
+          "weight": 12
+        }
+      ]
+    },
+    {
+      "name": "one-character typo",
+      "query": "اتمیی",
+      "expectedScore": 12,
+      "fields": [
+        {
+          "field": "title",
+          "text": "عادات اتمی",
+          "weight": 12
+        }
+      ]
+    },
+    {
+      "name": "multi-word query across title and author",
+      "query": "عادات کلیر",
+      "expectedScore": 58.5,
+      "fields": [
+        {
+          "field": "title",
+          "text": "عادات اتمی",
+          "weight": 12
+        },
+        {
+          "field": "author",
+          "text": "جیمز کلیر",
+          "weight": 9
+        }
+      ]
+    },
+    {
+      "name": "top three matching fields and title phrase bonus",
+      "query": "تمرکز",
+      "expectedScore": 89.8,
+      "fields": [
+        {
+          "field": "title",
+          "text": "تمرکز",
+          "weight": 12
+        },
+        {
+          "field": "author",
+          "text": "تمرکز",
+          "weight": 9
+        },
+        {
+          "field": "category",
+          "text": "تمرکز",
+          "weight": 7
+        }
+      ]
+    },
+    {
+      "name": "all query words are required",
+      "query": "عادات ناموجود",
+      "expectedScore": 0,
+      "fields": [
+        {
+          "field": "title",
+          "text": "عادات اتمی",
+          "weight": 12
+        }
+      ]
+    },
+    {
+      "name": "empty query",
+      "query": "   ",
+      "expectedScore": 1,
+      "fields": [
+        {
+          "field": "title",
+          "text": "کتاب",
+          "weight": 12
+        }
+      ]
+    }
+  ]
+}
