@@ -160,7 +160,7 @@ begin
       v_cursor_id := (v_cursor->>'id')::bigint;
 
       if v_query <> '' then
-        if coalesce(v_cursor->>'score','') !~ '^-?[0-9]+(\\.[0-9]+)?$'
+        if coalesce(v_cursor->>'score','') !~ '^-?[0-9]+(\.[0-9]+)?$'
            or not (v_cursor ? 'title')
            or jsonb_typeof(v_cursor->'title') <> 'string'
         then
