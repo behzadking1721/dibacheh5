@@ -100,28 +100,6 @@ interface SearchRpcResponse {
   query?: string;
 }
 
-interface DbBookDetail {
-  id: number;
-  slug: string;
-  title: string;
-  author: string;
-  original_title: string | null;
-  category: string;
-  tags: string[] | null;
-  publish_year: number;
-  summary: string;
-  main_idea: string;
-  suitable_for: string;
-  key_points: unknown;
-  practical_actions: unknown;
-  accent_color: string;
-  cover_url: string | null;
-  is_editor_choice: boolean;
-  is_classic: boolean;
-  is_new: boolean;
-  is_book_of_day: boolean;
-  sort_order: number;
-}
 
 const requiredStringArray = (value: unknown, field: string): string[] => {
   if (!Array.isArray(value) || !value.every((item): item is string => typeof item === 'string')) {
