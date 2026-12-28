@@ -97,7 +97,7 @@ language plpgsql
 stable
 security definer
 set search_path = pg_catalog, dibacheh_search_prototype, extensions, pg_temp
-as $
+as $search_rpc$
 declare
   v_query text := dibacheh_search_prototype.normalize_fa(coalesce(p_query, ''));
   v_query_hash text;
@@ -312,7 +312,7 @@ begin
     'query', v_query
   );
 end;
-$$;
+$search_rpc$;
 
 revoke all on function dibacheh_search_prototype.search_books(text, integer, text) from public;
 revoke all on dibacheh_search_prototype.cursor_signing_secrets from anon, authenticated, public;
