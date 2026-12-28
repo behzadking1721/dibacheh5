@@ -149,3 +149,121 @@ begin
   return 0;
 end;
 $$;
+
+
+-- Score a complete query against weighted book fields.
+-- p_fields is a JSON array of { "field": string, "text": string, "weight": number }.
+-- Every normalized query word must match at least one field. For each word,
+-- the best field counts fully and the next two matches contribute 0.25/0.10.
+create or replace function dibacheh_search_prototype.search_score(
+  p_query text,
+  p_fields jsonb
+)
+returns numeric
+language sql
+immutable
+parallel safe
+as $$
+  with normalized_query as (
+    select dibacheh_search_prototype.normalize_fa(p_query) as query_text
+  ),
+  query_words as (
+    select word, ordinality
+    from normalized_query
+    cross join lateral regexp_split_to_table(query_text, ' ')
+      with ordinality as words(word, ordinality)
+    where word <> ''
+  ),
+  field_values as (
+    select
+      coalesce(field->>'field', '') as field_name,
+      coalesce(field->>'text', '') as field_text,
+      coalesce((field->>'weight')::numeric, 0) as weight
+    from jsonb_array_elements(
+      case
+        when jsonb_typeof(p_fields) = 'array' then p_fields
+        else '[]'::jsonb
+      end
+    ) as fields(field)
+  ),
+  ranked_matches as (
+    select
+      qw.ordinality,
+      dibacheh_search_prototype.word_score(
+        qw.word,
+        fv.field_text,
+        fv.weight
+      ) as score,
+      row_number() over (
+        partition by qw.ordinality
+        order by dibacheh_search_prototype.word_score(
+          qw.word,
+          fv.field_text,
+          fv.weight
+        ) desc
+      ) as match_rank
+    from query_words qw
+    cross join field_values fv
+    where dibacheh_search_prototype.word_score(
+      qw.word,
+      fv.field_text,
+      fv.weight
+    ) > 0
+  ),
+  per_word as (
+    select
+      ordinality,
+      sum(
+        case match_rank
+          when 1 then score
+          when 2 then score * 0.25
+          when 3 then score * 0.10
+          else 0
+        end
+      ) as score
+    from ranked_matches
+    where match_rank <= 3
+    group by ordinality
+  ),
+  phrase_bonus as (
+    select case
+      when exists (
+        select 1 from field_values
+        cross join normalized_query
+        where field_name = 'title'
+          and strpos(
+            dibacheh_search_prototype.normalize_fa(field_text),
+            query_text
+          ) > 0
+      ) then 30
+      when exists (
+        select 1 from field_values
+        cross join normalized_query
+        where field_name = 'author'
+          and strpos(
+            dibacheh_search_prototype.normalize_fa(field_text),
+            query_text
+          ) > 0
+      ) then 18
+      when exists (
+        select 1 from field_values
+        cross join normalized_query
+        where field_name = 'category'
+          and strpos(
+            dibacheh_search_prototype.normalize_fa(field_text),
+            query_text
+          ) > 0
+      ) then 12
+      else 0
+    end as score
+  )
+  select case
+    when normalized_query.query_text = '' then 1
+    when (select count(*) from query_words) <>
+         (select count(*) from per_word) then 0
+    else
+      coalesce((select sum(score) from per_word), 0)
+      + (select score from phrase_bonus)
+  end
+  from normalized_query;
+$$;
