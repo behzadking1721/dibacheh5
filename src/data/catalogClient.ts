@@ -135,7 +135,7 @@ const nullableString = (value: unknown, field: string): string | null => {
   if (value !== null && typeof value !== 'string') {
     throw new Error(`پاسخ کاتالوگ معتبر نیست: ${field} باید متن یا null باشد.`);
   }
-  return value;
+  return value as string | null;
 };
 
 const mapChapterMetadata = (value: unknown): BookChapterMetadata => {
