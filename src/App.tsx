@@ -26,6 +26,9 @@ import { parseBackup, type DibachehBackup, type LibraryTab } from './utils/libra
 import { useAccountSync } from './auth/useAccountSync';
 import { applyBookStates, bookStatesFromBooks, type DibachehSyncSnapshot } from './auth/syncLogic';
 import { catalogConfig, checkAdminAccess, fetchDatabaseCatalog } from './admin/catalog';
+import { supabaseRequest } from './auth/supabase';
+import { createSupabaseCatalogClient } from './data/catalogClient';
+import { compareCatalogSearchIds, isCatalogSearchShadowEnabled } from './data/catalogSearchShadow';
 import { RotateCcw, BookOpen, HardDriveDownload, Sparkles, Info, Lightbulb, MessageCircle } from 'lucide-react';
 
 const Storage = {
@@ -865,6 +868,51 @@ export default function App() {
       return a.title.localeCompare(b.title, 'fa');
     });
   }, [books, searchQuery, selectedCategory, selectedTag, maxReadMinutes, yearFrom, yearTo, currentTab, sortBy]);
+
+  
+  // Optional shadow comparison: the existing local search remains authoritative.
+  // Both deployment switches must be explicitly enabled; failures never affect UI.
+  useEffect(() => {
+    const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env || {};
+    const config = catalogConfig();
+    const eligible = searchQuery.trim().length > 0
+      && currentTab === 'home'
+      && selectedCategory === 'همه'
+      && !selectedTag
+      && maxReadMinutes === 0
+      && yearFrom === 1900
+      && yearTo >= new Date().getFullYear()
+      && sortBy === 'relevance';
+    if (!config || !eligible || !isCatalogSearchShadowEnabled(env) || typeof navigator !== 'undefined' && !navigator.onLine) return;
+
+    let cancelled = false;
+    const timeout = window.setTimeout(async () => {
+      try {
+        const client = createSupabaseCatalogClient(config, supabaseRequest);
+        const page = await client.search(searchQuery.trim(), 24, null);
+        if (cancelled) return;
+        const expectedIds = filteredBooks.slice(0, 24).map((book) => book.id);
+        const actualIds = page.items.map((book) => book.id);
+        const comparison = compareCatalogSearchIds(expectedIds, actualIds);
+        if (!comparison.matches) {
+          console.warn('Dibacheh search shadow parity mismatch', {
+            expectedCount: comparison.expectedCount,
+            actualCount: comparison.actualCount,
+          });
+        }
+      } catch {
+        // Shadow requests are diagnostic only; the live local search is untouched.
+      }
+    }, 450);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+    };
+  }, [
+    searchQuery, currentTab, selectedCategory, selectedTag, maxReadMinutes,
+    yearFrom, yearTo, sortBy, filteredBooks,
+  ]);
 
   const totalFavorites = books.filter((b) => b.isFavorite).length;
   const totalRead = books.filter((b) => b.isRead).length;
