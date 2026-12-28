@@ -96,8 +96,8 @@ returns jsonb
 language plpgsql
 stable
 security definer
-set search_path = pg_catalog, dibacheh_search_prototype, extensions
-as $$
+set search_path = pg_catalog, dibacheh_search_prototype, extensions, pg_temp
+as $
 declare
   v_query text := dibacheh_search_prototype.normalize_fa(coalesce(p_query, ''));
   v_query_hash text;
