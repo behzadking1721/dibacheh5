@@ -172,7 +172,7 @@ const mapDetail = (row: DbBookDetail, chapters: DbChapterMetadata[]): BookDetail
   author: requiredString(row.author, 'author'),
   ...(row.original_title ? { originalTitle: row.original_title } : {}),
   category: requiredString(row.category, 'category'),
-  tags: stringArray(row.tags),
+  tags: requiredStringArray(row.tags, 'tags'),
   publishYear: requiredNumber(row.publish_year, 'publish_year'),
   summary: requiredString(row.summary, 'summary'),
   mainIdea: requiredString(row.main_idea, 'main_idea'),
