@@ -82,3 +82,15 @@ Workflow یک دیتابیس موقت PostgreSQL ایجاد می‌کند، سپ
 - تست EXPLAIN فقط قابلیت استفاده از GIN operator class را با dataset کوچک و غیرفعال‌کردن موقت seqscan بررسی می‌کند؛ این benchmark عملکرد ۱۰هزار کتاب نیست.
 - آستانه 0.20 هنوز مقدار آزمایشی است و پیش از Production باید روی داده حجیم‌تر از نظر false positive، recall و هزینه write/index سنجیده شود.
 - RPC عمومی، cursor pagination، tie-break فارسی و تست RLS در مرحله بعد باقی می‌مانند.
+
+
+### نتیجه اجرای مرحله ۶F — ۲۸ دسامبر ۲۰۲۶
+
+- candidate recall روی snapshot واقعی ۲۰ کتاب، ۱۲۰ فصل و ۲۰ query ثابت: **۱۰۰٪**؛ هیچ شناسه‌ای از نتایج مرجع TypeScript جا نیفتاد.
+- مجموع نتایج دقیق TypeScript در corpus: ۱۱۸ جفت query/book.
+- مجموع candidate hits: ۲۵۱ جفت query/book؛ نسبت candidate به نتیجه دقیق: **۲٫۱۲۷ برابر**. این false positiveها با اجرای `search_score` حذف می‌شوند.
+- رفتار query خالی نیز با `searchBooks` هماهنگ شد: همه کتاب‌های published برگردانده می‌شوند.
+- `EXPLAIN (ANALYZE, BUFFERS)` استفاده از `search_candidate_tokens_token_trgm` را با Bitmap Index Scan نشان داد. زمان ثبت‌شده مربوط به fixture کوچک و seqscan غیرفعال است و benchmark مقیاس ۱۰هزار کتاب محسوب نمی‌شود.
+- CI عمومی موفق: run #81؛ PostgreSQL 17 prototype موفق: run #68.
+- اجرای اولیه یک خطای واقعی در رفتار query خالی پیدا کرد؛ تابع اصلاح شد و اجرای نهایی روی آخرین commit موفق است.
+- هنوز RPC عمومی، cursor pagination، tie-break فارسی و RLS پیاده‌سازی نشده‌اند؛ هیچ تغییری در Supabase Production انجام نشده است.
