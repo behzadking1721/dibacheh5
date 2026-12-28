@@ -69,3 +69,28 @@ Workflow یک دیتابیس موقت PostgreSQL ایجاد می‌کند، سپ
 - اسناد کتاب‌های draft هم نگهداری می‌شوند؛ وضعیت انتشار در مرحله RPC باید با join/filter روی منبع کنترل شود. تغییر status به‌تنهایی نباید سند جست‌وجو را پاک یا بازسازی کند.
 - تست‌ها idempotency، تازه‌شدن محتوای فصل، انتقال والد، حذف، حفظ سند در تغییر وضعیت و rollback تغییر منبع در صورت شکست refresh را بررسی می‌کنند.
 - تمام DDL و تست‌ها فقط در PostgreSQL 17 موقت GitHub Actions اجرا می‌شوند؛ هیچ trigger یا schemaای به Supabase Production وصل نشده است.
+
+
+## مرحله ۶F — بازیابی candidate و ایندکس trigram
+
+- `05-candidate-retrieval.sql` فقط در PostgreSQL موقت CI افزونه `pg_trgm` را در schema جداگانه `extensions` نصب می‌کند؛ هیچ افزونه‌ای در Supabase Production نصب نشده است.
+- دو جدول مشتق‌شده `search_candidate_fields` و `search_candidate_tokens` ساخته می‌شوند؛ متن کامل هر فیلد فقط یک‌بار ذخیره می‌شود تا متن فصل‌ها برای هر token تکثیر نشود.
+- دو GIN trigram index روی متن نرمال‌شده/فشرده و یک GIN index روی tokenها ساخته می‌شود.
+- تابع `candidate_book_ids(query)` یک superset از شناسه‌های احتمالی می‌دهد: تطبیق substring/چسبیده-جدا و fuzzy candidate با threshold آزمایشی 0.20. امتیاز نهایی همچنان فقط با `search_score` مرجع محاسبه می‌شود؛ false positive قابل قبول است، false negative نیست.
+- تغییرات سند جست‌وجو، جدول candidate را با trigger همگام می‌کند؛ backfill اولیه هم در همان محیط آزمایشی انجام می‌شود.
+- تست روی ۲۰ کتاب و ۱۲۰ فصل snapshot و ۲۰ query ثابت، candidate recall را در برابر شناسه‌های واقعی TypeScript بررسی می‌کند. هر شناسه‌ای که TypeScript پیدا کرده اما candidate برنگرداند، CI را fail می‌کند.
+- تست EXPLAIN فقط قابلیت استفاده از GIN operator class را با dataset کوچک و غیرفعال‌کردن موقت seqscan بررسی می‌کند؛ این benchmark عملکرد ۱۰هزار کتاب نیست.
+- آستانه 0.20 هنوز مقدار آزمایشی است و پیش از Production باید روی داده حجیم‌تر از نظر false positive، recall و هزینه write/index سنجیده شود.
+- RPC عمومی، cursor pagination، tie-break فارسی و تست RLS در مرحله بعد باقی می‌مانند.
+
+
+### نتیجه اجرای مرحله ۶F — ۲۸ دسامبر ۲۰۲۶
+
+- candidate recall روی snapshot واقعی ۲۰ کتاب، ۱۲۰ فصل و ۲۰ query ثابت: **۱۰۰٪**؛ هیچ شناسه‌ای از نتایج مرجع TypeScript جا نیفتاد.
+- مجموع نتایج دقیق TypeScript در corpus: ۱۱۸ جفت query/book.
+- مجموع candidate hits: ۲۵۱ جفت query/book؛ نسبت candidate به نتیجه دقیق: **۲٫۱۲۷ برابر**. این false positiveها با اجرای `search_score` حذف می‌شوند.
+- رفتار query خالی نیز با `searchBooks` هماهنگ شد: همه کتاب‌های published برگردانده می‌شوند.
+- `EXPLAIN (ANALYZE, BUFFERS)` استفاده از `search_candidate_tokens_token_trgm` را با Bitmap Index Scan نشان داد. زمان ثبت‌شده مربوط به fixture کوچک و seqscan غیرفعال است و benchmark مقیاس ۱۰هزار کتاب محسوب نمی‌شود.
+- CI عمومی موفق: run #81؛ PostgreSQL 17 prototype موفق: run #68.
+- اجرای اولیه یک خطای واقعی در رفتار query خالی پیدا کرد؛ تابع اصلاح شد و اجرای نهایی روی آخرین commit موفق است.
+- هنوز RPC عمومی، cursor pagination، tie-break فارسی و RLS پیاده‌سازی نشده‌اند؛ هیچ تغییری در Supabase Production انجام نشده است.
