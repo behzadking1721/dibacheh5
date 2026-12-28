@@ -97,7 +97,7 @@ begin
   end if;
 
   -- Cursor is query-bound and malformed/tampered input must fail closed.
-  v_page := dibacheh_search_prototype.search_books('عادات', 2, null);
+  v_page := dibacheh_search_prototype.search_books('', 1, null);
   begin
     perform dibacheh_search_prototype.search_books('فلسفه', 2, v_page->>'next_cursor');
   exception when invalid_parameter_value then
