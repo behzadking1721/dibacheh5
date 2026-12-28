@@ -28,7 +28,7 @@ begin
   select count(*) into v_count from pg_policies
   where (coalesce(qual, '') || ' ' || coalesce(with_check, '')) ilike '%is_dibacheh_admin%'
     and (coalesce(qual, '') || ' ' || coalesce(with_check, '')) not ilike '%public.is_dibacheh_admin%';
-  if v_count <> 12 then raise exception 'Expected 12 policies to use private helper, found %', v_count; end if;
+  if v_count <> 13 then raise exception 'Expected 13 policies to use private helper, found %', v_count; end if;
   if exists (
     select 1 from pg_policies
     where coalesce(qual, '') ilike '%public.is_dibacheh_admin%'
