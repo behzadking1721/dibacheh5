@@ -152,7 +152,10 @@ begin
      and source.status = 'published'
     left join dibacheh_search_prototype.search_documents document
       on document.book_id = source.id
-    where v_query = '' or document.book_id is not null
+    where v_query = '' or (
+      document.book_id is not null
+      and dibacheh_search_prototype.search_score(v_query, document.search_fields) > 0
+    )
   ),
   after_cursor as (
     select *
