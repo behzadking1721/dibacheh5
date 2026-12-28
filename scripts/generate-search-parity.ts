@@ -67,7 +67,7 @@ const expected = {
   rankings,
 };
 
-const csvCell = (value: unknown) => '"' + JSON.stringify(value).replace(/"/g, '""') + '"\\n';
+const csvCell = (value: unknown) => '"' + JSON.stringify(value).replace(/"/g, '""') + '"\n';
 const catalogCsv = snapshot.catalog.map((book) => csvCell(book)).join('');
 writeFileSync('supabase/prototypes/persian-search/catalog-snapshot.csv', catalogCsv);
 writeFileSync(
