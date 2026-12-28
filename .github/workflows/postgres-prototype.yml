@@ -37,6 +37,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Generate TypeScript real-catalog reference results
+        run: bun scripts/generate-search-parity.ts
       - name: Run isolated SQL prototype
         env:
           PGPASSWORD: postgres
