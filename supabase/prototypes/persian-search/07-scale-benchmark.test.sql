@@ -130,19 +130,19 @@ begin
 end;
 $$;
 
--- Traverse the complete published catalog using the maximum supported page
--- size and the cheap empty-query keyset path. This verifies 10k-scale cursor
--- continuity without repeating the full relevance-ranking computation 200x.
+-- Traverse the complete published catalog using the maximum supported
+-- page size and the cheap empty-query keyset path. Verify strict monotonic IDs
+-- and total counts without storing all IDs in a large PL/pgSQL array.
 do $$
 declare
   v_page jsonb;
   v_cursor text := null;
   v_page_ids bigint[];
-  v_seen bigint[] := '{}'::bigint[];
+  v_page_id bigint;
+  v_last_id bigint := null;
   v_page_count integer := 0;
-  v_total integer;
-  v_unique integer;
-  v_synthetic integer;
+  v_total integer := 0;
+  v_synthetic integer := 0;
 begin
   loop
     v_page := dibacheh_search_prototype.search_books('', 50, v_cursor);
@@ -151,14 +151,17 @@ begin
       into v_page_ids
     from jsonb_array_elements(v_page->'items') with ordinality as rows(item, ordinality);
 
-    if cardinality(v_page_ids) > 0 and exists (
-      select 1 from unnest(v_page_ids) as current_rows(id)
-      where id = any(v_seen)
-    ) then
-      raise exception 'Duplicate book ID detected across scale-test pages';
-    end if;
+    foreach v_page_id in array v_page_ids loop
+      if v_last_id is not null and v_page_id <= v_last_id then
+        raise exception 'Cursor pagination returned duplicate or out-of-order book ID %',v_page_id;
+      end if;
+      v_last_id := v_page_id;
+      v_total := v_total + 1;
+      if v_page_id between 200001 and 210000 then
+        v_synthetic := v_synthetic + 1;
+      end if;
+    end loop;
 
-    v_seen := v_seen || v_page_ids;
     v_page_count := v_page_count + 1;
     v_cursor := v_page->>'next_cursor';
 
@@ -170,18 +173,12 @@ begin
     end if;
   end loop;
 
-  v_total := cardinality(v_seen);
-  select count(distinct id)::integer into v_unique from unnest(v_seen) as ids(id);
-  select count(*)::integer into v_synthetic
-  from unnest(v_seen) as ids(id)
-  where id between 200001 and 210000;
-
-  if v_total <> 10020 or v_unique <> 10020 or v_synthetic <> 10000 then
-    raise exception 'Expected 10,020 published IDs including 10,000 synthetic; got total %, unique %, synthetic %',
-      v_total, v_unique, v_synthetic;
+  if v_total <> 10020 or v_synthetic <> 10000 then
+    raise exception 'Expected 10,020 published IDs including 10,000 synthetic; got total %, synthetic %',
+      v_total, v_synthetic;
   end if;
 
-  raise notice 'Scale pagination passed: % unique published books across % pages (% synthetic)',v_unique,v_page_count,v_synthetic;
+  raise notice 'Scale pagination passed: % ordered published books across % pages (% synthetic)',v_total,v_page_count,v_synthetic;
 end;
 $$;
 
