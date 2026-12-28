@@ -74,8 +74,8 @@ Workflow یک دیتابیس موقت PostgreSQL ایجاد می‌کند، سپ
 ## مرحله ۶F — بازیابی candidate و ایندکس trigram
 
 - `05-candidate-retrieval.sql` فقط در PostgreSQL موقت CI افزونه `pg_trgm` را در schema جداگانه `extensions` نصب می‌کند؛ هیچ افزونه‌ای در Supabase Production نصب نشده است.
-- جدول مشتق‌شده `search_candidate_terms` از هر فیلد قابل جست‌وجو، متن نرمال‌شده، متن بدون فاصله و tokenهای مجزا می‌سازد.
-- سه GIN trigram index برای متن نرمال‌شده، متن فشرده و tokenها ساخته می‌شود.
+- دو جدول مشتق‌شده `search_candidate_fields` و `search_candidate_tokens` ساخته می‌شوند؛ متن کامل هر فیلد فقط یک‌بار ذخیره می‌شود تا متن فصل‌ها برای هر token تکثیر نشود.
+- دو GIN trigram index روی متن نرمال‌شده/فشرده و یک GIN index روی tokenها ساخته می‌شود.
 - تابع `candidate_book_ids(query)` یک superset از شناسه‌های احتمالی می‌دهد: تطبیق substring/چسبیده-جدا و fuzzy candidate با threshold آزمایشی 0.20. امتیاز نهایی همچنان فقط با `search_score` مرجع محاسبه می‌شود؛ false positive قابل قبول است، false negative نیست.
 - تغییرات سند جست‌وجو، جدول candidate را با trigger همگام می‌کند؛ backfill اولیه هم در همان محیط آزمایشی انجام می‌شود.
 - تست روی ۲۰ کتاب و ۱۲۰ فصل snapshot و ۲۰ query ثابت، candidate recall را در برابر شناسه‌های واقعی TypeScript بررسی می‌کند. هر شناسه‌ای که TypeScript پیدا کرده اما candidate برنگرداند، CI را fail می‌کند.
