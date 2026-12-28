@@ -142,8 +142,8 @@
 
 ### تصمیم آزمایشی
 
-- به‌جای امتیازدهی همه اسناد، یک جدول candidate مشتق‌شده از فیلدهای قابل جست‌وجو ایجاد می‌شود؛ یک ردیف به‌ازای هر token در هر فیلد، همراه با متن نرمال‌شده کامل و نسخه بدون فاصله.
-- GIN با `pg_trgm` برای normalized text، compact text و tokenها آزمایش می‌شود. Extension در schema جداگانه `extensions` نصب می‌شود تا با تغییر جدید Supabase در schema پیش‌فرض extensionها هم‌راستا باشد؛ این فقط در PostgreSQL موقت CI است.
+- به‌جای امتیازدهی همه اسناد، دو جدول candidate مشتق‌شده ساخته می‌شود: یک ردیف به‌ازای هر فیلد در `search_candidate_fields` و یک ردیف به‌ازای هر token در `search_candidate_tokens`. متن کامل فصل فقط یک‌بار در جدول فیلدها ذخیره می‌شود تا با تعداد واژه‌ها تکثیر نشود.
+- GIN با `pg_trgm` روی normalized text، compact text و tokenها آزمایش می‌شود. Extension در schema جداگانه `extensions` نصب می‌شود تا با تغییر جدید Supabase در schema پیش‌فرض extensionها هم‌راستا باشد؛ این فقط در PostgreSQL موقت CI است.
 - candidate retrieval باید superset باشد: تطبیق substring و compact spelling با LIKE، و typo candidate برای واژه‌های حداقل چهارحرفی با عملگر trigram. threshold اولیه 0.20 صرفاً پارامتر آزمایش است.
 - candidateها با امتیازدهی دقیق `search_score` فیلتر و مرتب می‌شوند. false positive هزینه اضافی دارد، اما false negative باعث از دست رفتن نتیجه معتبر می‌شود و قابل قبول نیست.
 - trigger پس از insert/update/delete سند مشتق‌شده، جدول candidate را در همان تراکنش refresh می‌کند.
