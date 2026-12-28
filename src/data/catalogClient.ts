@@ -253,7 +253,7 @@ export const createCatalogDataClient = (request: CatalogRequest) => ({
     const book = encodeURIComponent(String(bookId));
     const chapter = encodeURIComponent(String(chapterNumber));
     const rows = await request<unknown>(
-      `/rest/v1/book_chapters?select=book_id,chapter_number,title,content,books!inner(status)&book_id=eq.${book}&chapter_number=eq.${chapter}&books.status=eq.published&limit=1`,
+      `/rest/v1/book_chapters?select=book_id,chapter_number,title,content,books!inner(status)&book_id=eq.${book}&chapter_number=eq.${chapter}&books.status=eq.published&limit=2`,
       { method: 'GET' },
     );
     if (!Array.isArray(rows)) throw new Error('پاسخ محتوای فصل معتبر نیست.');
