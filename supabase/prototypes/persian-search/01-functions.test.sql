@@ -63,3 +63,66 @@ end;
 $$;
 
 select 'Persian search SQL prototype tests passed' as result;
+
+
+-- Multi-word scoring must match the current TypeScript ranking contract.
+do $$
+declare
+  v_score numeric;
+begin
+  v_score := dibacheh_search_prototype.search_score(
+    'کتاب',
+    '[{"field":"title","text":"کتاب","weight":12}]'::jsonb
+  );
+  if v_score <> 48 then
+    raise exception 'Exact title score expected 48, got %', v_score;
+  end if;
+
+  v_score := dibacheh_search_prototype.search_score(
+    'عادات کلیر',
+    '[
+      {"field":"title","text":"عادات اتمی","weight":12},
+      {"field":"author","text":"جیمز کلیر","weight":9}
+    ]'::jsonb
+  );
+  if v_score <> 58.5 then
+    raise exception 'All words across different fields expected 58.5, got %', v_score;
+  end if;
+
+  v_score := dibacheh_search_prototype.search_score(
+    'تمرکز',
+    '[
+      {"field":"title","text":"تمرکز","weight":12},
+      {"field":"author","text":"تمرکز","weight":9},
+      {"field":"category","text":"تمرکز","weight":7}
+    ]'::jsonb
+  );
+  if v_score <> 59.8 then
+    raise exception 'Top-three field contribution expected 59.8, got %', v_score;
+  end if;
+
+  v_score := dibacheh_search_prototype.search_score(
+    'عادات اتمی',
+    '[{"field":"title","text":"عادات اتمی","weight":12}]'::jsonb
+  );
+  if v_score <> 96 then
+    raise exception 'Exact title phrase bonus expected 96, got %', v_score;
+  end if;
+
+  v_score := dibacheh_search_prototype.search_score(
+    'عادات ناموجود',
+    '[{"field":"title","text":"عادات اتمی","weight":12}]'::jsonb
+  );
+  if v_score <> 0 then
+    raise exception 'Every query word must match; expected 0, got %', v_score;
+  end if;
+
+  v_score := dibacheh_search_prototype.search_score(
+    '   ',
+    '[{"field":"title","text":"کتاب","weight":12}]'::jsonb
+  );
+  if v_score <> 1 then
+    raise exception 'Empty query score expected 1, got %', v_score;
+  end if;
+end;
+$$;
