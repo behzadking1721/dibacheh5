@@ -1,6 +1,12 @@
 -- Candidate recall tests against the fixed production-derived catalog snapshot.
 -- Disposable PostgreSQL 17 CI only. NEVER run in Supabase Production.
 
+create temporary table dibacheh_real_catalog(data jsonb);
+\copy dibacheh_real_catalog(data) from 'supabase/prototypes/persian-search/catalog-snapshot.csv' with (format csv)
+
+create temporary table dibacheh_expected_results(data jsonb);
+\copy dibacheh_expected_results(data) from 'supabase/prototypes/persian-search/expected-catalog-results.csv' with (format csv)
+
 -- Reset the prior trigger-stage fixtures, then load the real catalog snapshot.
 truncate table
   dibacheh_search_prototype.search_candidate_terms,
