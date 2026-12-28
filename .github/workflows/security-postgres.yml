@@ -1,0 +1,52 @@
+name: Dibacheh Security SQL Tests
+
+on:
+  push:
+    branches:
+      - "security/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dibacheh-security-sql-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  admin-helper-security:
+    name: Private admin helper migration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: dibacheh_security_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d dibacheh_security_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Bootstrap disposable auth and storage fixtures
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d dibacheh_security_test -v ON_ERROR_STOP=1 -f supabase/prototypes/security/00-bootstrap.sql
+      - name: Apply existing Dibacheh admin/catalog baseline
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d dibacheh_security_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227193800_dibacheh_admin_books.sql
+      - name: Apply proposed private helper migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d dibacheh_security_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261228130000_dibacheh_private_admin_helper.sql
+      - name: Verify admin, non-admin, anonymous and storage access
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d dibacheh_security_test -v ON_ERROR_STOP=1 -f supabase/prototypes/security/01-private-admin-helper.test.sql
