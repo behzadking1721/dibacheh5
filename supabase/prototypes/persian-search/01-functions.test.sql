@@ -59,6 +59,14 @@ begin
   if dibacheh_search_prototype.word_score('ناموجود', 'کتاب روانشناسی', 12) <> 0 then
     raise exception 'Unrelated word must not match';
   end if;
+
+  if dibacheh_search_prototype.word_score('کار', 'کاری کار', 4) <> 10 then
+    raise exception 'An exact token must outrank an earlier prefix token';
+  end if;
+
+  if dibacheh_search_prototype.word_score('کار', 'کارهای کار', 4) <> 10 then
+    raise exception 'An exact token must outrank all prefix tokens';
+  end if;
 end;
 $$;
 
