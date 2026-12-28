@@ -24,6 +24,7 @@ const acceptanceBook: Book = {
 describe('Persian search acceptance — current client baseline', () => {
   test('normalizes Arabic/Persian yeh and kaf, ZWNJ, diacritics and digit variants', () => {
     expect(normalizeFa('ي ك')).toBe(normalizeFa('ی ک'));
+    expect(normalizeFa('ى')).toBe(normalizeFa('ی'));
     expect(normalizeFa('می‌روم')).toBe(normalizeFa('می روم'));
     expect(normalizeFa('عَلَم')).toBe(normalizeFa('علم'));
     expect(normalizeFa('عدد ۱۲۳')).toBe(normalizeFa('عدد ١٢٣'));
