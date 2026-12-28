@@ -215,4 +215,16 @@ describe('catalog data client contract', () => {
       await expect(client.getDetail(7)).rejects.toThrow();
     }
   });
+  test('search rejects malformed optional text fields instead of silently dropping them', async () => {
+    for (const invalid of [
+      { original_title: 42, summary_excerpt: 'خلاصه' },
+      { original_title: null, summary_excerpt: { text: 'خلاصه' } },
+    ]) {
+      const client = createCatalogDataClient(async <T>() => ({
+        items: [{ id: 7, title: 'کار عمیق', author: 'نویسنده', category: 'کسب‌وکار', tags: [], ...invalid }],
+        has_more: false,
+      } as T));
+      await expect(client.search('کار عمیق')).rejects.toThrow();
+    }
+  });
 });
