@@ -165,6 +165,10 @@ describe('catalog data client contract', () => {
       [{ book_id: 7, chapter_number: 2, title: 'بخش دوم' }],
       [{ book_id: 7, chapter_number: 2, title: null, content: 'متن' }],
       [{ book_id: 7, chapter_number: 2, title: 'بخش دوم', content: null }],
+      [
+        { book_id: 7, chapter_number: 2, title: 'بخش دوم', content: 'متن' },
+        { book_id: 7, chapter_number: 2, title: 'بخش دوم', content: 'متن تکراری' },
+      ],
     ];
 
     for (const response of malformedResponses) {
