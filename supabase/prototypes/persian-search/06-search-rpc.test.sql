@@ -1,3 +1,12 @@
+-- Create disposable role identities for the RLS test matrix.
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
+  if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+  if not exists (select 1 from pg_roles where rolname='dibacheh_test_admin') then create role dibacheh_test_admin nologin; end if;
+end;
+$$;
+
 -- RPC, cursor, projection and role/RLS tests. Disposable PostgreSQL 17 only.
 
 create temporary table dibacheh_rpc_expected(data jsonb);
