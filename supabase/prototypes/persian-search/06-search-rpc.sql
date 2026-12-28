@@ -265,6 +265,7 @@ $$;
 
 revoke all on function dibacheh_search_prototype.search_books(text, integer, text) from public;
 grant usage on schema dibacheh_search_prototype to anon, authenticated, dibacheh_test_admin;
+grant usage on schema extensions to anon, authenticated, dibacheh_test_admin;
 grant select on
   dibacheh_search_prototype.source_books,
   dibacheh_search_prototype.search_documents,
