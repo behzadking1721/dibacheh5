@@ -128,11 +128,18 @@ as $$
      and source.status = 'published'
     group by query_words.word, candidate.book_id
   )
+  select source.id as book_id
+  from dibacheh_search_prototype.source_books source
+  where source.status = 'published'
+    and not exists (select 1 from query_words)
+
+  union
+
   select matches.book_id
   from matches
   group by matches.book_id
   having count(distinct matches.word) = (select total from word_count)
-  order by matches.book_id;
+  order by book_id;
 $$;
 
 revoke all on function dibacheh_search_prototype.candidate_book_ids(text) from public;
