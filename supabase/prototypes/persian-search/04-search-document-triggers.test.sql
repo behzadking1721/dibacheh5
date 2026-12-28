@@ -1,9 +1,10 @@
 -- Trigger synchronization tests. Disposable PostgreSQL 17 only.
 -- Never execute against Supabase Production.
 
-truncate table dibacheh_search_prototype.search_documents;
-truncate table dibacheh_search_prototype.source_book_chapters;
-truncate table dibacheh_search_prototype.source_books;
+truncate table
+  dibacheh_search_prototype.search_documents,
+  dibacheh_search_prototype.source_book_chapters,
+  dibacheh_search_prototype.source_books;
 
 do $$
 declare
