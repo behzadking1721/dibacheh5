@@ -24,6 +24,7 @@ declare
   v_score numeric;
   v_expected numeric;
   v_expected_ids bigint[];
+  v_ranked_ids bigint[];
   v_actual_ids bigint[];
   v_previous_score numeric;
   v_next_score numeric;
@@ -101,6 +102,10 @@ begin
       into v_expected_ids
     from jsonb_array_elements(v_case->'bookIds');
 
+    select coalesce(array_agg((value #>> '{}')::bigint order by ordinality), '{}'::bigint[])
+      into v_ranked_ids
+    from jsonb_array_elements(v_case->'bookIds') with ordinality as ids(value, ordinality);
+
     select coalesce(array_agg(book_id order by book_id), '{}'::bigint[])
       into v_actual_ids
     from dibacheh_actual_scores
@@ -113,19 +118,19 @@ begin
 
     -- Verify descending relevance order. Locale-specific tie-breaks remain the
     -- TypeScript contract and are not yet implemented by the SQL RPC.
-    for v_index in 1..greatest(coalesce(array_length(v_expected_ids,1),0)-1,0) loop
+    for v_index in 1..greatest(coalesce(array_length(v_ranked_ids,1),0)-1,0) loop
       select score into v_previous_score
       from dibacheh_actual_scores
-      where query=v_query and book_id=v_expected_ids[v_index];
+      where query=v_query and book_id=v_ranked_ids[v_index];
 
       select score into v_next_score
       from dibacheh_actual_scores
-      where query=v_query and book_id=v_expected_ids[v_index+1];
+      where query=v_query and book_id=v_ranked_ids[v_index+1];
 
       if v_previous_score < v_next_score then
         raise exception 'Ranking order mismatch for query "%": book % scored % before book % scored %',
-          v_query, v_expected_ids[v_index], v_previous_score,
-          v_expected_ids[v_index+1], v_next_score;
+          v_query, v_ranked_ids[v_index], v_previous_score,
+          v_ranked_ids[v_index+1], v_next_score;
       end if;
     end loop;
   end loop;
