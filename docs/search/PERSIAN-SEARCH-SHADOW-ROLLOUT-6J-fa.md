@@ -14,7 +14,7 @@
 - `VITE_DIBACHEH_SEARCH_RPC_DEPLOYED=true`
 - `VITE_DIBACHEH_SEARCH_SHADOW_ENABLED=true`
 
-در نبود هرکدام، حالت پیش‌فرض کاملاً خاموش است. تا زمانی که RPC به‌صورت جداگانه در Supabase Production بررسی و مجاز نشده، هیچ‌کدام را در محیط Production تنظیم نکنید.
+در نبود هرکدام، حالت پیش‌فرض کاملاً خاموش است. RPC فعلی در محیط prototype و schema آزمایشی است و به‌صورت مستقیم از endpoint عمومی Production قابل استفاده فرض نمی‌شود. کلید DEPLOYED فقط زمانی مجاز است که نسخه Production جداگانه بازبینی و در schema قابل‌دسترسی PostgREST با مسیر `/rest/v1/rpc/search_books` و همان قرارداد پاسخ مستقر و آزمایش شده باشد. تا آن زمان هیچ‌کدام را در محیط Production تنظیم نکنید.
 
 ## محدودیت دامنه
 - مقایسه فقط برای جست‌وجوی relevance بدون category/tag/year/read-time filters و فقط در صفحه home انجام می‌شود.
