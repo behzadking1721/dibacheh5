@@ -160,3 +160,14 @@
 - این prototype هنوز RPC عمومی، cursor pagination، tie-break فارسی، RLS policy یا migration Production نیست.
 - هیچ extension، table، trigger، index یا function در Supabase Production ایجاد یا تغییر نکرده است.
 - مرحله بعد: RPC جست‌وجوی published، امتیازدهی دقیق، cursor پایدار و تست دسترسی anon/authenticated/admin در PostgreSQL آزمایشی.
+
+
+### نتیجه واقعی مرحله ۶F
+
+روی snapshot ثابت ۲۰ کتاب، ۱۲۰ فصل و ۲۰ عبارت، candidate retrieval برای هر شناسه‌ای که مرجع TypeScript برگردانده بود candidate تولید کرد: **۱۱۸/۱۱۸ جفت query/book پوشش داده شد (۱۰۰٪ recall)**. مجموع candidate hits برابر ۲۵۱ بود؛ یعنی نسبت ۲٫۱۲۷ برابر نسبت به نتایج دقیق. این candidateهای اضافی باید در مرحله بعد با scoring دقیق حذف شوند.
+
+در تست اولیه، query خالی به‌اشتباه هیچ candidateی نمی‌داد، در حالی که `searchBooks` فهرست کامل کتاب‌ها را برمی‌گرداند. تابع candidate اصلاح شد تا query خالی فقط کتاب‌های published را برگرداند. اجرای نهایی پس از اصلاح موفق شد.
+
+EXPLAIN روی fixture کوچک، استفاده از Bitmap Index Scan روی GIN trigram token index را نشان داد. چون dataset کوچک است و seqscan فقط برای اثبات قابلیت index غیرفعال شد، از این نتیجه نمی‌توان زمان پاسخ یا مقیاس‌پذیری ۱۰هزار کتاب را استنتاج کرد.
+
+CI نهایی: Bun/TypeScript/build موفق (run #81) و PostgreSQL 17 prototype موفق (run #68). این نتیجه فقط candidate recall روی corpus ثابت را تأیید می‌کند؛ RPC، cursor، tie-break فارسی، RLS و benchmark حجیم هنوز انجام نشده‌اند.
