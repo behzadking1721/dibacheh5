@@ -132,6 +132,7 @@ describe('catalog data client contract', () => {
     expect(requestedPath).toContain('book_id=eq.7');
     expect(requestedPath).toContain('chapter_number=eq.2');
     expect(requestedPath).toContain('books.status=eq.published');
+    expect(requestedPath).toContain('limit=2');
   });
 
   test('invalid identifiers are rejected before making a request', async () => {
