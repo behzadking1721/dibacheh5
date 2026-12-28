@@ -98,7 +98,7 @@ Workflow یک دیتابیس موقت PostgreSQL ایجاد می‌کند، سپ
 
 ## مرحله ۶G — RPC، صفحه‌بندی و RLS
 
-- فایل 06-search-rpc.sql تابع آزمایشی search_books(query, limit, cursor) را با SECURITY INVOKER می‌سازد.
+- فایل 06-search-rpc.sql تابع آزمایشی search_books(query, limit, cursor) را با SECURITY DEFINER، `search_path` ثابت و فیلتر صریح کتاب‌های منتشرشده می‌سازد.
 - خروجی RPC فقط metadata سبک کارت کتاب را شامل می‌شود و متن کامل فصل‌ها را بازنمی‌گرداند.
 - کتاب‌های draft در RPC عمومی دیده نمی‌شوند؛ RLS برای منبع و جداول مشتق‌شده در تست نقش‌ها فعال است.
 - cursor نسخه‌دار، متصل به query نرمال‌شده و با HMAC-SHA256 امضا می‌شود؛ کلید تصادفی در جدول داخلی نگهداری و از نقش‌های API مخفی است. payload ناقص، امضای دست‌کاری‌شده و cursor متعلق به query دیگر رد می‌شود.
