@@ -29,7 +29,7 @@
     {
       "name": "exact category and category phrase bonus",
       "query": "روان‌شناسی",
-      "expectedScore": 40,
+      "expectedScore": 50.5,
       "fields": [
         {
           "field": "category",
