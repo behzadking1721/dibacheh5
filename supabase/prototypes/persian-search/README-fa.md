@@ -1,22 +1,26 @@
-# Persian search SQL prototype
+# نمونه SQL جست‌وجوی فارسی
 
-This folder contains isolated SQL helpers for the Dibacheh Persian search experiment.
+این پوشه شامل توابع و تست‌های ایزوله برای آزمایش جست‌وجوی فارسی دیباچه است.
 
-## Safety boundary
+## مرز ایمنی
 
-- These files are **not migrations**.
-- They are executed only by GitHub Actions against a disposable PostgreSQL 17 service.
-- Do not paste them into the Supabase SQL Editor or apply them to the production project.
-- No extensions are required for phase A.
+- این فایل‌ها **migration نیستند**.
+- فقط در GitHub Actions و روی PostgreSQL 17 موقت اجرا می‌شوند.
+- این فایل‌ها را در SQL Editor پروژه Supabase اصلی اجرا نکنید.
+- در این فاز هیچ extension لازم نیست.
 
-## Run in CI
+## اجرای CI
 
-The workflow creates a temporary PostgreSQL database, loads `01-functions.sql`, then runs `01-functions.test.sql`.
+Workflow یک دیتابیس موقت PostgreSQL ایجاد می‌کند، سپس توابع و تست‌ها را اجرا می‌کند.
 
-The first phase tests only:
-- Persian/Arabic character normalization;
-- diacritics, ZWNJ and digit normalization;
-- one-edit typo tolerance;
-- exact and joined/separated word scoring.
+فایل `fixtures.json` منبع مشترک سناریوهای امتیازدهی است:
+- تست Bun/TypeScript آن را با `searchScore` فعلی اجرا می‌کند.
+- تست PostgreSQL همان فایل را به تابع `search_score` می‌دهد.
+- هر سناریو query، فیلدهای قابل جست‌وجو، وزن هر فیلد و امتیاز مورد انتظار را دارد.
+- هر اختلاف بیش از تلورانس عددی باعث شکست CI می‌شود.
 
-The full book search, materialized search document, triggers, RPC, pagination and RLS tests are later phases.
+سناریوها شامل وزن همه فیلدها، عبارت دقیق، prefix، غلط تایپی، نگارش چسبیده/جدا، چندواژه‌ای بین فیلدها، سهم تطبیق‌های دوم و سوم و الزام تطبیق همه واژه‌ها هستند.
+
+## محدوده فعلی
+
+این فاز فقط نرمال‌سازی و امتیازدهی pure را آزمایش می‌کند. سند جست‌وجوی کتاب، triggerها، RPC، صفحه‌بندی و RLS در مراحل بعدی و پس از اثبات parity بررسی می‌شوند.
