@@ -2,8 +2,14 @@
 -- Run after the original admin-books migration and 20261228130000 migration.
 -- All assertions execute only in a disposable PostgreSQL 17 CI database.
 
-do $$
-declare v_count integer; v_definer boolean; v_config text[];
+do $
+declare
+  v_count integer;
+  v_definer boolean;
+  v_config text[];
+  v_owner text;
+  v_public_execute boolean;
+  v_save_definer boolean;
 begin
   if to_regprocedure('public.is_dibacheh_admin()') is not null then
     raise exception 'Old public admin helper must be removed';
@@ -25,10 +31,73 @@ begin
      or not has_function_privilege('authenticated', 'private.is_dibacheh_admin()', 'EXECUTE') then
     raise exception 'RLS caller roles need helper EXECUTE';
   end if;
-  select count(*) into v_count from pg_policies
-  where (coalesce(qual, '') || ' ' || coalesce(with_check, '')) ilike '%is_dibacheh_admin%'
-    and (coalesce(qual, '') || ' ' || coalesce(with_check, '')) not ilike '%public.is_dibacheh_admin%';
-  if v_count <> 13 then raise exception 'Expected 13 policies to use private helper, found %', v_count; end if;
+
+  select pg_get_userbyid(n.nspowner) into v_owner
+  from pg_namespace n where n.nspname = 'private';
+  if v_owner <> 'postgres' then
+    raise exception 'Private schema owner must be postgres, found %', v_owner;
+  end if;
+  if has_schema_privilege('anon', 'private', 'CREATE')
+     or has_schema_privilege('authenticated', 'private', 'CREATE')
+     or has_schema_privilege('service_role', 'private', 'CREATE') then
+    raise exception 'API roles must not have CREATE on private schema';
+  end if;
+
+  select pg_get_userbyid(p.proowner) into v_owner
+  from pg_proc p where p.oid = 'private.is_dibacheh_admin()'::regprocedure;
+  if v_owner <> 'postgres' then
+    raise exception 'Private helper owner must be postgres, found %', v_owner;
+  end if;
+  select exists (
+    select 1
+    from pg_proc p,
+         lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+    where p.oid = 'private.is_dibacheh_admin()'::regprocedure
+      and a.grantee = 0 and a.privilege_type = 'EXECUTE'
+  ) into v_public_execute;
+  if v_public_execute then
+    raise exception 'PUBLIC must not have EXECUTE on private helper';
+  end if;
+
+  select p.prosecdef into v_save_definer
+  from pg_proc p where p.oid = 'public.save_dibacheh_book(jsonb,jsonb)'::regprocedure;
+  if v_save_definer then
+    raise exception 'save_dibacheh_book must remain SECURITY INVOKER';
+  end if;
+  if not has_function_privilege('authenticated', 'public.save_dibacheh_book(jsonb,jsonb)', 'EXECUTE')
+     or has_function_privilege('anon', 'public.save_dibacheh_book(jsonb,jsonb)', 'EXECUTE') then
+    raise exception 'save RPC grants must remain authenticated-only for browser roles';
+  end if;
+  select exists (
+    select 1
+    from pg_proc p,
+         lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+    where p.oid = 'public.save_dibacheh_book(jsonb,jsonb)'::regprocedure
+      and a.grantee = 0 and a.privilege_type = 'EXECUTE'
+  ) into v_public_execute;
+  if v_public_execute then
+    raise exception 'PUBLIC must not have EXECUTE on save RPC';
+  end if;
+
+  select count(*) into v_count
+  from pg_policies
+  where (schemaname, tablename, policyname) in (
+    ('public','books','dibacheh public reads published books'),
+    ('public','books','dibacheh admin inserts books'),
+    ('public','books','dibacheh admin updates books'),
+    ('public','books','dibacheh admin deletes books'),
+    ('public','book_chapters','dibacheh public reads published chapters'),
+    ('public','book_chapters','dibacheh admin inserts chapters'),
+    ('public','book_chapters','dibacheh admin updates chapters'),
+    ('public','book_chapters','dibacheh admin deletes chapters'),
+    ('public','dibacheh_catalog_meta','dibacheh admin inserts catalog meta'),
+    ('public','dibacheh_catalog_meta','dibacheh admin updates catalog meta'),
+    ('storage','objects','dibacheh admin uploads book covers'),
+    ('storage','objects','dibacheh admin updates book covers'),
+    ('storage','objects','dibacheh admin deletes book covers')
+  )
+  and (coalesce(qual, '') || ' ' || coalesce(with_check, '')) ilike '%private.is_dibacheh_admin%';
+  if v_count <> 13 then raise exception 'Expected all 13 named policies to use private helper, found %', v_count; end if;
   if exists (
     select 1 from pg_policies
     where coalesce(qual, '') ilike '%public.is_dibacheh_admin%'
