@@ -1,3 +1,4 @@
+# Trigger security validation
 name: Dibacheh Security SQL Tests
 
 on:
