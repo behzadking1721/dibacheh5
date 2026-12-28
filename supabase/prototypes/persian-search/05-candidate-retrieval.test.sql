@@ -7,9 +7,14 @@ create temporary table dibacheh_real_catalog(data jsonb);
 create temporary table dibacheh_expected_results(data jsonb);
 \copy dibacheh_expected_results(data) from 'supabase/prototypes/persian-search/expected-catalog-results.csv' with (format csv)
 
--- Reset the prior trigger-stage fixtures, then load the real catalog snapshot.
+-- Bulk-load the fixed snapshot without rebuilding candidate rows for every
+-- chapter insert. Re-enable the trigger and backfill once after the load.
+alter table dibacheh_search_prototype.search_documents
+  disable trigger search_documents_candidate_sync;
+
 truncate table
-  dibacheh_search_prototype.search_candidate_terms,
+  dibacheh_search_prototype.search_candidate_fields,
+  dibacheh_search_prototype.search_candidate_tokens,
   dibacheh_search_prototype.search_documents,
   dibacheh_search_prototype.source_book_chapters,
   dibacheh_search_prototype.source_books;
@@ -33,6 +38,12 @@ from dibacheh_real_catalog book
 cross join lateral jsonb_array_elements(book.data->'chapters')
   with ordinality as chapter(value, ordinality);
 
+alter table dibacheh_search_prototype.search_documents
+  enable trigger search_documents_candidate_sync;
+
+select dibacheh_search_prototype.refresh_candidate_terms(book_id)
+from dibacheh_search_prototype.search_documents;
+
 do $$
 declare
   v_case jsonb;
@@ -44,13 +55,18 @@ declare
   v_expected_count integer;
   v_total_candidates bigint := 0;
   v_total_expected bigint := 0;
+  v_saved_fields jsonb;
 begin
   if (select count(*) from dibacheh_search_prototype.search_documents) <> 20 then
     raise exception 'Expected 20 search documents after snapshot backfill';
   end if;
 
-  if (select count(*) from dibacheh_search_prototype.search_candidate_terms) = 0 then
-    raise exception 'Candidate term index table was not populated';
+  if (select count(distinct book_id) from dibacheh_search_prototype.search_candidate_fields) <> 20 then
+    raise exception 'Candidate field table was not backfilled for all books';
+  end if;
+
+  if (select count(*) from dibacheh_search_prototype.search_candidate_tokens) = 0 then
+    raise exception 'Candidate token table was not populated';
   end if;
 
   for v_case in
@@ -83,6 +99,36 @@ begin
     v_total_expected := v_total_expected + v_expected_count;
   end loop;
 
+  -- Verify candidate index maintenance on document update and delete.
+  select search_fields into v_saved_fields
+  from dibacheh_search_prototype.search_documents where book_id=1;
+
+  update dibacheh_search_prototype.search_documents
+  set search_fields=jsonb_build_array(
+    jsonb_build_object('field','title','text','نشان ویژه zxqv','weight',12)
+  )
+  where book_id=1;
+
+  if not exists (
+    select 1 from dibacheh_search_prototype.candidate_book_ids('نشان ویژه zxqv')
+    where book_id=1
+  ) then
+    raise exception 'Candidate index did not refresh after document UPDATE';
+  end if;
+
+  delete from dibacheh_search_prototype.search_documents where book_id=1;
+  if exists (
+    select 1 from dibacheh_search_prototype.search_candidate_fields where book_id=1
+  ) or exists (
+    select 1 from dibacheh_search_prototype.search_candidate_tokens where book_id=1
+  ) then
+    raise exception 'Candidate index rows remained after document DELETE';
+  end if;
+
+  insert into dibacheh_search_prototype.search_documents
+    (book_id,search_fields,source_fingerprint)
+  values (1,v_saved_fields,md5(v_saved_fields::text));
+
   raise notice 'Candidate recall passed: expected matches %, candidate hits %, candidate inflation %',
     v_total_expected,
     v_total_candidates,
@@ -97,7 +143,7 @@ begin
   if not exists (
     select 1 from pg_indexes
     where schemaname='dibacheh_search_prototype'
-      and indexname='search_candidate_terms_token_trgm'
+      and indexname='search_candidate_tokens_token_trgm'
   ) then
     raise exception 'Token trigram GIN index is missing';
   end if;
@@ -105,7 +151,7 @@ begin
   if not exists (
     select 1 from pg_indexes
     where schemaname='dibacheh_search_prototype'
-      and indexname='search_candidate_terms_normalized_trgm'
+      and indexname='search_candidate_fields_normalized_trgm'
   ) then
     raise exception 'Normalized-field trigram GIN index is missing';
   end if;
@@ -117,11 +163,12 @@ $$;
 set enable_seqscan = off;
 explain (analyze, buffers, costs off)
 select book_id
-from dibacheh_search_prototype.search_candidate_terms
+from dibacheh_search_prototype.search_candidate_tokens
 where token OPERATOR(extensions.%) 'اتمیی';
 reset enable_seqscan;
 
 select
   (select count(*) from dibacheh_search_prototype.source_books where status='published') as published_books,
-  (select count(*) from dibacheh_search_prototype.search_candidate_terms) as indexed_term_rows,
-  (select count(distinct book_id) from dibacheh_search_prototype.search_candidate_terms) as indexed_books;
+  (select count(*) from dibacheh_search_prototype.search_candidate_fields) as indexed_field_rows,
+  (select count(*) from dibacheh_search_prototype.search_candidate_tokens) as indexed_token_rows,
+  (select count(distinct book_id) from dibacheh_search_prototype.search_candidate_fields) as indexed_books;
