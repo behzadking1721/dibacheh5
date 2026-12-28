@@ -1,0 +1,176 @@
+-- RPC, cursor, projection and role/RLS tests. Disposable PostgreSQL 17 only.
+
+create temporary table dibacheh_rpc_expected(data jsonb);
+\copy dibacheh_rpc_expected(data) from 'supabase/prototypes/persian-search/expected-catalog-results.csv' with (format csv)
+
+-- Add a private draft with unique searchable text. Triggers must index it,
+-- but public search must never return it.
+insert into dibacheh_search_prototype.source_books(id,status,book_data)
+values (
+  99999,
+  'draft',
+  jsonb_build_object(
+    'title','پیش‌نویس محرمانه دیباچه',
+    'author','آزمایشی',
+    'category','آزمایشی',
+    'summary','متن محرمانه برای آزمون کنترل دسترسی',
+    'tags',jsonb_build_array('مخفی')
+  )
+);
+
+do $$
+declare
+  v_case jsonb;
+  v_query text;
+  v_expected_ids bigint[];
+  v_actual_ids bigint[] := '{}'::bigint[];
+  v_page jsonb;
+  v_cursor text := null;
+  v_page_ids bigint[];
+  v_seen bigint[] := '{}'::bigint[];
+  v_count integer;
+  v_page_no integer;
+  v_bad_cursor boolean := false;
+  v_mismatch_cursor boolean := false;
+  v_card jsonb;
+begin
+  -- Compare the RPC's complete ordering with the TypeScript reference corpus.
+  for v_case in
+    select jsonb_array_elements(data->'rankings')
+    from dibacheh_rpc_expected
+  loop
+    v_query := v_case->>'query';
+    select coalesce(array_agg((value #>> '{}')::bigint order by ordinality), '{}'::bigint[])
+      into v_expected_ids
+    from jsonb_array_elements(v_case->'bookIds') with ordinality as ids(value, ordinality);
+
+    v_actual_ids := '{}'::bigint[];
+    v_cursor := null;
+    v_page_no := 0;
+
+    loop
+      v_page := dibacheh_search_prototype.search_books(v_query, 4, v_cursor);
+      select coalesce(array_agg((value->>'id')::bigint order by ordinality), '{}'::bigint[])
+        into v_page_ids
+      from jsonb_array_elements(v_page->'items') with ordinality as rows(value, ordinality);
+
+      if cardinality(v_page_ids) <> cardinality(array(select distinct unnest(v_page_ids))) then
+        raise exception 'Duplicate IDs inside page for query "%"', v_query;
+      end if;
+      if exists (select 1 from unnest(v_page_ids) id where id = any(v_seen)) then
+        raise exception 'Duplicate ID across pages for query "%"', v_query;
+      end if;
+
+      v_seen := v_seen || v_page_ids;
+      v_actual_ids := v_actual_ids || v_page_ids;
+      v_cursor := v_page->>'next_cursor';
+      v_page_no := v_page_no + 1;
+
+      if coalesce((v_page->>'has_more')::boolean,false) then
+        if v_cursor is null then raise exception 'Missing next_cursor for query "%"',v_query; end if;
+      else
+        exit;
+      end if;
+      if v_page_no > 20 then raise exception 'Pagination did not terminate for query "%"',v_query; end if;
+    end loop;
+
+    if v_actual_ids is distinct from v_expected_ids then
+      raise exception 'RPC ranking mismatch for query "%". expected %, got %',
+        v_query, v_expected_ids, v_actual_ids;
+    end if;
+    v_seen := '{}'::bigint[];
+  end loop;
+
+  -- Empty query must preserve the snapshot catalog order and still paginate.
+  v_page := dibacheh_search_prototype.search_books('', 5, null);
+  if jsonb_array_length(v_page->'items') <> 5 or not (v_page->>'has_more')::boolean then
+    raise exception 'Empty-query first page is incorrect';
+  end if;
+
+  -- Cursor is query-bound and malformed/tampered input must fail closed.
+  v_page := dibacheh_search_prototype.search_books('عادات', 2, null);
+  begin
+    perform dibacheh_search_prototype.search_books('فلسفه', 2, v_page->>'next_cursor');
+  exception when invalid_parameter_value then
+    v_mismatch_cursor := true;
+  end;
+  if not v_mismatch_cursor then raise exception 'Cursor query mismatch was not rejected'; end if;
+
+  begin
+    perform dibacheh_search_prototype.search_books('عادات', 2, 'not-a-valid-cursor');
+  exception when invalid_parameter_value then
+    v_bad_cursor := true;
+  end;
+  if not v_bad_cursor then raise exception 'Malformed cursor was not rejected'; end if;
+
+  -- Enforce limit bounds.
+  begin
+    perform dibacheh_search_prototype.search_books('', 100, null);
+    raise exception 'Oversized page limit was accepted';
+  exception when invalid_parameter_value then
+    null;
+  end;
+
+  -- The public card projection must not contain chapter body/full summary.
+  v_page := dibacheh_search_prototype.search_books('عادات', 1, null);
+  v_card := v_page->'items'->0;
+  if v_card ? 'chapters' or v_card ? 'content' or v_card ? 'search_fields' then
+    raise exception 'RPC leaked full chapter/search content';
+  end if;
+  if not (v_card ? 'summary_excerpt') then
+    raise exception 'RPC card is missing summary excerpt';
+  end if;
+end;
+$$;
+
+-- Role tests: public and signed-in users see only published books; the admin
+-- can inspect drafts through RLS, but the public search RPC remains published-only.
+set role anon;
+do $$
+begin
+  if (select count(*) from dibacheh_search_prototype.source_books where id=99999) <> 0 then
+    raise exception 'anon can read a draft source row';
+  end if;
+  if (dibacheh_search_prototype.search_books('پیش‌نویس محرمانه', 10, null)->'items')::text
+      like '%99999%' then
+    raise exception 'anon search returned a draft';
+  end if;
+end;
+$$;
+reset role;
+
+set role authenticated;
+do $$
+begin
+  if (select count(*) from dibacheh_search_prototype.source_books where id=99999) <> 0 then
+    raise exception 'authenticated can read a draft source row';
+  end if;
+  if (dibacheh_search_prototype.search_books('پیش‌نویس محرمانه', 10, null)->'items')::text
+      like '%99999%' then
+    raise exception 'authenticated search returned a draft';
+  end if;
+end;
+$$;
+reset role;
+
+set role dibacheh_test_admin;
+do $$
+begin
+  if (select count(*) from dibacheh_search_prototype.source_books where id=99999) <> 1 then
+    raise exception 'admin cannot inspect a draft source row';
+  end if;
+  if (dibacheh_search_prototype.search_books('پیش‌نویس محرمانه', 10, null)->'items')::text
+      like '%99999%' then
+    raise exception 'admin public-search RPC unexpectedly returned a draft';
+  end if;
+end;
+$$;
+reset role;
+
+select
+  jsonb_array_length(dibacheh_search_prototype.search_books('', 24, null)->'items')
+    as first_page_items,
+  (dibacheh_search_prototype.search_books('', 24, null)->>'has_more')::boolean
+    as has_more,
+  (select count(*) from dibacheh_search_prototype.source_books where status='published')
+    as published_books;
