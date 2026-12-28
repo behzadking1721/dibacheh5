@@ -151,6 +151,26 @@ const requiredNumber = (value: unknown, field: string): number => {
   return value;
 };
 
+const requiredPositiveInteger = (value: unknown, field: string): number => {
+  const number = requiredNumber(value, field);
+  if (!Number.isSafeInteger(number) || number < 1) {
+    throw new Error(`پاسخ کاتالوگ معتبر نیست: ${field} باید عدد صحیح مثبت باشد.`);
+  }
+  return number;
+};
+
+const mapChapterMetadata = (value: unknown): BookChapterMetadata => {
+  if (!value || typeof value !== 'object') {
+    throw new Error('فراداده فصل معتبر نیست.');
+  }
+  const row = value as Record<string, unknown>;
+  return {
+    id: requiredPositiveInteger(row.id, 'chapter.id'),
+    chapterNumber: requiredPositiveInteger(row.chapter_number, 'chapter_number'),
+    title: requiredString(row.title, 'chapter.title'),
+  };
+};
+
 const mapSearchHit = (value: unknown): SearchBookHit => {
   if (!value || typeof value !== 'object') throw new Error('نتیجه جست‌وجو معتبر نیست.');
   const row = value as SearchRpcItem;
@@ -165,7 +185,7 @@ const mapSearchHit = (value: unknown): SearchBookHit => {
   };
 };
 
-const mapDetail = (row: DbBookDetail, chapters: DbChapterMetadata[]): BookDetail => ({
+const mapDetail = (row: DbBookDetail, chapters: BookChapterMetadata[]): BookDetail => ({
   id: requiredNumber(row.id, 'id'),
   slug: requiredString(row.slug, 'slug'),
   title: requiredString(row.title, 'title'),
@@ -186,13 +206,7 @@ const mapDetail = (row: DbBookDetail, chapters: DbChapterMetadata[]): BookDetail
   isNew: !!row.is_new,
   isBookOfDay: !!row.is_book_of_day,
   sortOrder: requiredNumber(row.sort_order, 'sort_order'),
-  chapters: [...chapters]
-    .sort((a, b) => a.chapter_number - b.chapter_number)
-    .map((chapter) => ({
-      id: chapter.id,
-      chapterNumber: chapter.chapter_number,
-      title: chapter.title,
-    })),
+  chapters: [...chapters].sort((a, b) => a.chapterNumber - b.chapterNumber),
 });
 
 /**
@@ -234,12 +248,13 @@ export const createCatalogDataClient = (request: CatalogRequest) => ({
     if (!books.length) return null;
 
     // Do not request chapter metadata until the published book is confirmed.
-    const chapters = await request<DbChapterMetadata[]>(
+    const chapters = await request<unknown>(
       `/rest/v1/book_chapters?select=id,chapter_number,title&book_id=eq.${filter}&order=chapter_number.asc`,
       { method: 'GET' },
     );
     if (!Array.isArray(chapters)) throw new Error('فراداده فصل‌های کتاب معتبر نیست.');
-    return mapDetail(books[0], chapters);
+    const chapterMetadata = chapters.map(mapChapterMetadata);
+    return mapDetail(books[0], chapterMetadata);
   },
 
   async getChapter(bookId: number, chapterNumber: number): Promise<BookChapterContent | null> {
@@ -248,15 +263,24 @@ export const createCatalogDataClient = (request: CatalogRequest) => ({
     }
     const book = encodeURIComponent(String(bookId));
     const chapter = encodeURIComponent(String(chapterNumber));
-    const rows = await request<DbChapterContent[]>(
+    const rows = await request<unknown>(
       `/rest/v1/book_chapters?select=book_id,chapter_number,title,content,books!inner(status)&book_id=eq.${book}&chapter_number=eq.${chapter}&books.status=eq.published&limit=1`,
       { method: 'GET' },
     );
-    const row = rows[0];
-    if (!row) return null;
+    if (!Array.isArray(rows)) throw new Error('پاسخ محتوای فصل معتبر نیست.');
+    if (rows.length > 1) throw new Error('پاسخ محتوای فصل بیش از یک نتیجه دارد.');
+    const value = rows[0];
+    if (!value) return null;
+    if (typeof value !== 'object') throw new Error('ساختار محتوای فصل معتبر نیست.');
+    const row = value as Record<string, unknown>;
+    const returnedBookId = requiredPositiveInteger(row.book_id, 'book_id');
+    const returnedChapterNumber = requiredPositiveInteger(row.chapter_number, 'chapter_number');
+    if (returnedBookId !== bookId || returnedChapterNumber !== chapterNumber) {
+      throw new Error('پاسخ فصل با شناسه کتاب یا شماره فصل درخواستی مطابقت ندارد.');
+    }
     return {
-      bookId: requiredNumber(row.book_id, 'book_id'),
-      chapterNumber: requiredNumber(row.chapter_number, 'chapter_number'),
+      bookId: returnedBookId,
+      chapterNumber: returnedChapterNumber,
       title: requiredString(row.title, 'title'),
       content: requiredString(row.content, 'content'),
     };
