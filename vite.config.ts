@@ -35,6 +35,9 @@ export default defineConfig(() => {
           clientsClaim: true,
           cleanupOutdatedCaches: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          // The experimental EPUB reader is lazy-loaded only on its prototype
+          // route; do not download it for every PWA visitor via precache.
+          globIgnores: ['**/EpubReaderPrototype-*.js'],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
