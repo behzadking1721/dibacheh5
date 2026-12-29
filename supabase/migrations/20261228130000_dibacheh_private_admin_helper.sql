@@ -4,7 +4,9 @@
 -- RLS policies and the SECURITY INVOKER save RPC still need EXECUTE on the helper.
 
 create schema if not exists private authorization postgres;
-revoke all on schema private from public;
+-- Harden pre-existing schemas too; CREATE must never remain available to API roles.
+alter schema private owner to postgres;
+revoke all on schema private from public, anon, authenticated, service_role;
 grant usage on schema private to anon, authenticated;
 
 create or replace function private.is_dibacheh_admin()
