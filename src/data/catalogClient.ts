@@ -118,12 +118,28 @@ const requiredNumber = (value: unknown, field: string): number => {
   return value;
 };
 
-const requiredPositiveInteger = (value: unknown, field: string): number => {
+const requiredInteger = (value: unknown, field: string): number => {
   const number = requiredNumber(value, field);
-  if (!Number.isSafeInteger(number) || number < 1) {
+  if (!Number.isSafeInteger(number)) {
+    throw new Error(`پاسخ کاتالوگ معتبر نیست: ${field} باید عدد صحیح باشد.`);
+  }
+  return number;
+};
+
+const requiredPositiveInteger = (value: unknown, field: string): number => {
+  const number = requiredInteger(value, field);
+  if (number < 1) {
     throw new Error(`پاسخ کاتالوگ معتبر نیست: ${field} باید عدد صحیح مثبت باشد.`);
   }
   return number;
+};
+
+const requiredBookYear = (value: unknown): number => {
+  const year = requiredInteger(value, 'publish_year');
+  if (year < -3000 || year > 2100) {
+    throw new Error('پاسخ کاتالوگ معتبر نیست: publish_year خارج از بازه مجاز است.');
+  }
+  return year;
 };
 
 const requiredBoolean = (value: unknown, field: string): boolean => {
@@ -181,7 +197,7 @@ const mapDetail = (value: unknown, chapters: BookChapterMetadata[]): BookDetail 
     ...(originalTitle ? { originalTitle } : {}),
     category: requiredString(row.category, 'category'),
     tags: requiredStringArray(row.tags, 'tags'),
-    publishYear: requiredPositiveInteger(row.publish_year, 'publish_year'),
+    publishYear: requiredBookYear(row.publish_year),
     summary: requiredString(row.summary, 'summary'),
     mainIdea: requiredString(row.main_idea, 'main_idea'),
     suitableFor: requiredString(row.suitable_for, 'suitable_for'),
@@ -193,7 +209,7 @@ const mapDetail = (value: unknown, chapters: BookChapterMetadata[]): BookDetail 
     isClassic: requiredBoolean(row.is_classic, 'is_classic'),
     isNew: requiredBoolean(row.is_new, 'is_new'),
     isBookOfDay: requiredBoolean(row.is_book_of_day, 'is_book_of_day'),
-    sortOrder: requiredNumber(row.sort_order, 'sort_order'),
+    sortOrder: requiredInteger(row.sort_order, 'sort_order'),
     chapters: [...chapters].sort((a, b) => a.chapterNumber - b.chapterNumber),
   };
 };
