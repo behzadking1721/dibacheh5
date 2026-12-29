@@ -2,17 +2,19 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
 const vercel = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'));
-const csp = vercel.headers
-  .flatMap((rule: { headers: { key: string; value: string }[] }) => rule.headers)
-  .find((header: { key: string }) => header.key === 'Content-Security-Policy')?.value as string;
+const csp = vercel.headers[0].headers.find(
+  (header: { key: string }) => header.key === 'Content-Security-Policy',
+)?.value as string;
+const prototypeRule = vercel.headers.find((rule: { source: string }) => rule.source === '/prototype-epub/(.*)');
 const component = readFileSync(new URL('./EpubReaderPrototype.tsx', import.meta.url), 'utf8');
+const main = readFileSync(new URL('../main.tsx', import.meta.url), 'utf8');
 
 describe('EPUB reader prototype deployment compatibility', () => {
   test('CSP allows only the blob resources Prose Reader needs', () => {
     // Prose renders each spine item in an iframe whose src is a blob: URL and
     // rewrites EPUB styles/images/fonts/media to blob: URLs. Without these,
     // the Preview stays on "loading cover-page" (Behzad's 2026-12-29 test).
-    expect(csp).toContain('frame-src blob:');
+    expect(csp).toContain("frame-src 'self' blob:");
     expect(csp).toContain('img-src');
     expect(csp).toContain('blob: https://*.supabase.co');
     expect(csp).toContain("style-src 'self' 'unsafe-inline' blob:");
@@ -22,6 +24,17 @@ describe('EPUB reader prototype deployment compatibility', () => {
     expect(csp).toContain("script-src 'self';");
     expect(csp).not.toContain('script-src blob:');
     expect(csp).toContain("frame-ancestors 'none'");
+  });
+
+  test('sample resources are same-origin and frameable only by Dibacheh itself', () => {
+    expect(component).toContain('/prototype-epub${new URL(href).pathname}');
+    expect(component).toContain('iframe watchdog replayed load');
+    expect(component).toContain('securitypolicyviolation');
+    expect(main).toContain('!isEpubReaderPrototype');
+    expect(prototypeRule.headers).toContainEqual({ key: 'X-Frame-Options', value: 'SAMEORIGIN' });
+    expect(
+      prototypeRule.headers.find((header: { key: string }) => header.key === 'Content-Security-Policy')?.value,
+    ).toContain("frame-ancestors 'self'");
   });
 
   test('prototype route is a fullscreen, non-scrolling reader shell', () => {

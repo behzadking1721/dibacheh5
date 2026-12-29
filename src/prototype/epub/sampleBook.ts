@@ -194,6 +194,17 @@ ${SAMPLE_CHAPTERS.map((chapter) => `    <itemref idref="${chapter.id}" />`).join
 </package>
 `;
 
+export const SAMPLE_EPUB_FILES: Record<string, string> = {
+  'mimetype': 'application/epub+zip',
+  'META-INF/container.xml': containerXml,
+  'OEBPS/content.opf': contentOpf,
+  'OEBPS/nav.xhtml': navXhtml,
+  'OEBPS/cover.xhtml': coverXhtml,
+  'OEBPS/cover.svg': coverSvg,
+  'OEBPS/styles.css': styles,
+  ...Object.fromEntries(SAMPLE_CHAPTERS.map((chapter) => [`OEBPS/${chapter.id}.xhtml`, chapterXhtml(chapter)])),
+};
+
 const FIXED_DATE = new Date('2026-12-29T00:00:00Z');
 
 export async function generateSampleEpub(): Promise<Uint8Array> {
@@ -202,15 +213,8 @@ export async function generateSampleEpub(): Promise<Uint8Array> {
     zip.file(path, content, { compression, date: FIXED_DATE, createFolders: false });
   };
 
-  add('mimetype', 'application/epub+zip', 'STORE');
-  add('META-INF/container.xml', containerXml);
-  add('OEBPS/content.opf', contentOpf);
-  add('OEBPS/nav.xhtml', navXhtml);
-  add('OEBPS/cover.xhtml', coverXhtml);
-  add('OEBPS/cover.svg', coverSvg);
-  add('OEBPS/styles.css', styles);
-  for (const chapter of SAMPLE_CHAPTERS) {
-    add(`OEBPS/${chapter.id}.xhtml`, chapterXhtml(chapter));
+  for (const [path, content] of Object.entries(SAMPLE_EPUB_FILES)) {
+    add(path, content, path === 'mimetype' ? 'STORE' : 'DEFLATE');
   }
 
   return zip.generateAsync({

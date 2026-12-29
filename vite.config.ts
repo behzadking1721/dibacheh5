@@ -11,6 +11,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        injectRegister: false,
         includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'],
         manifest: {
           id: '/',
@@ -37,7 +38,7 @@ export default defineConfig(() => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           // The experimental EPUB reader is lazy-loaded only on its prototype
           // route; do not download it for every PWA visitor via precache.
-          globIgnores: ['**/EpubReaderPrototype-*.js'],
+          globIgnores: ['**/EpubReaderPrototype-*.js', '**/prototype-epub/**'],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

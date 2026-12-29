@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import JSZip from 'jszip';
-import { generateSampleEpub, SAMPLE_EPUB, sha256Hex } from './sampleBook';
+import { readFileSync } from 'node:fs';
+import { generateSampleEpub, SAMPLE_EPUB, SAMPLE_EPUB_FILES, sha256Hex } from './sampleBook';
 
 describe('Persian sample EPUB', () => {
   test('is deterministic and structurally standard', async () => {
@@ -32,5 +33,13 @@ describe('Persian sample EPUB', () => {
     expect(chapter).toContain('123');
     expect(chapter).toContain('Prose Reader');
     expect(chapter).not.toContain('<script');
+  });
+
+  test('same-origin prototype resources match the EPUB source exactly', () => {
+    for (const [path, content] of Object.entries(SAMPLE_EPUB_FILES)) {
+      if (!path.startsWith('OEBPS/')) continue;
+      const served = readFileSync(new URL(`../../../public/prototype-epub/${path}`, import.meta.url), 'utf8');
+      expect(served).toBe(content);
+    }
   });
 });

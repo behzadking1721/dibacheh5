@@ -133,3 +133,35 @@ EPUB را نیز به `blob:` تبدیل می‌کند، اما CSP قبلی `fr
 دیده شدند، ورق‌زدن، فهرست، جست‌وجو، تنظیمات، انتخاب واقعی متن،
 هایلایت/یادداشت، نشانک و ادامه از موقعیت قبلی پس از reload موفق بود.
 chunk تنبل نمونه 406.77 kB و gzip آن 126.27 kB است.
+
+## اصلاح دوم پس از تست Android/in-app browser
+
+فول‌اسکرین روی گوشی درست شد، اما کتاب همچنان روی «loading cover-page» و پس از
+ورق‌زدن روی «loading nav» ماند. بررسی کد Prose 53 نشان داد هر سند spine در
+iframe با `sandbox="allow-same-origin allow-scripts"` و نشانی `blob:` گذاشته
+می‌شود و pipeline بارگذاری منتظر رویداد `load` همان iframe می‌ماند؛ src پیش از
+attach تنظیم و listener بعد از آن وصل می‌شود. این مسیر در Chromium محلی کار
+می‌کرد، اما در Android/in-app browser قابل اتکا نبود.
+
+اصلاح نمونه: منابع بازشدهٔ همان EPUB نمونه از یک منبع واحد تولید و same-origin
+از `/prototype-epub/OEBPS/…` سرو می‌شوند؛ hrefهای manifest از `book.invalid`
+به همان origin بازنویسی می‌شوند تا Prose مستقیماً نشانی https را در iframe
+بگذارد و سند را دوباره blob نکند. فقط همین مسیر نمونه
+`X-Frame-Options: SAMEORIGIN` و `frame-ancestors 'self'` دارد؛ بقیهٔ سایت
+`DENY`/`'none'` می‌ماند. این تحویل same-origin فقط برای کتاب نمونهٔ اصیل است و
+برای کتاب‌های واقعی آینده باید با تحویل خصوصی/کوتاه‌مدت منابع جایگزین شود.
+
+همچنین مسیر نمونه دیگر service worker ثبت نمی‌کند و registrationهای موجود را
+unregister می‌کند، بدون StrictMode اجرا می‌شود، پس از nonzero شدن container
+mount می‌شود و watchdog دارد: اگر سند iframe آماده باشد ولی رویداد load گم شده
+باشد آن را replay می‌کند و اگر سند شروع نشده باشد src را محدود reset می‌کند.
+پس از ۱۲ ثانیه timeout و دکمهٔ تلاش دوباره دیده می‌شود و diagnostics شامل
+مرحله‌ها، iframe readyState/body، خطاهای window و CSP violation در تنظیمات
+ثبت می‌شود.
+
+تست محلی با هدرهای معادل Vercel، viewport موبایل و Android WebView user-agent:
+جلد و متن فصل در iframeهای same-origin دیده شدند، service worker controller
+نبود، صفحه اسکرول نداشت و pagination settled شد. دسکتاپ نیز گذشت.
+`bun test` با ۳۲ تست و ۳۸۷ assertion، lint و build موفق بودند؛ chunk تنبل
+نمونه 411.94 kB و gzip آن 128.11 kB است. تأیید نهایی هنوز تست بهزاد روی
+Preview تازه با همان مرورگر داخلی گوشی است.

@@ -10,7 +10,8 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "bun test",
-    "prototype:epub": "bun scripts/generate-sample-epub.ts"
+    "prototype:epub": "bun scripts/generate-sample-epub.ts",
+    "prototype:resources": "bun scripts/generate-prototype-epub-resources.ts"
   },
   "dependencies": {
     "@prose-reader/archive-reader": "53.0.0",
