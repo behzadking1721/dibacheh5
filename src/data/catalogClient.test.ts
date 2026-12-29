@@ -92,6 +92,7 @@ describe('catalog data client contract', () => {
     expect(detail && 'content' in detail.chapters[0]).toBe(false);
   });
 
+  // Keep the API mapper aligned with the SQL CHECK constraint on publish_year.
   test('detail accepts database-supported zero and historical publication years', async () => {
     for (const year of [0, -3000]) {
       const request: CatalogRequest = async <T>(path) =>
