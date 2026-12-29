@@ -8,6 +8,7 @@ on:
       - "ci/**"
       - "prototype/**"
       - "feat/**"
+      - "fix/**"
       - "design/**"
       - "security/**"
   pull_request:
