@@ -17,12 +17,7 @@ grant execute on function auth.uid() to anon, authenticated, service_role;
 grant usage on schema public to anon, authenticated, service_role;
 
 -- Simulate an existing private schema with unsafe ownership and grants.
-do $
-begin
-  if not exists (select 1 from pg_roles where rolname = 'dibacheh_private_schema_owner') then
-    create role dibacheh_private_schema_owner nologin;
-  end if;
-end $;
+create role dibacheh_private_schema_owner nologin;
 create schema private authorization dibacheh_private_schema_owner;
 grant all on schema private to anon, authenticated, service_role;
 
