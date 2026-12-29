@@ -11,6 +11,7 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
+  ArrowRight,
   Highlighter,
   ListTree,
   LoaderCircle,
@@ -171,10 +172,10 @@ export default function EpubReaderPrototype() {
           fontScale: savedSettings.fontScale,
           lineHeight: 2,
           theme: savedSettings.theme,
-          pageMarginTop: 24,
-          pageMarginRight: 24,
-          pageMarginBottom: 24,
-          pageMarginLeft: 24,
+          pageMarginTop: 16,
+          pageMarginRight: 16,
+          pageMarginBottom: 16,
+          pageMarginLeft: 16,
         });
         readerRef.current = reader;
 
@@ -336,33 +337,33 @@ export default function EpubReaderPrototype() {
   const progress = Math.round((position?.percentageEstimateOfBook || 0) * 100);
 
   return (
-    <main dir="rtl" className="min-h-dvh bg-neutral-100 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
-      <header className="sticky top-0 z-30 border-b border-neutral-200 bg-white/95 backdrop-blur dark:border-neutral-800 dark:bg-neutral-900/95">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-3 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:px-5">
+    <main dir="rtl" data-testid="epub-reader-fullscreen" className="fixed inset-0 flex h-dvh flex-col overflow-hidden bg-neutral-100 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
+      <header className="relative z-30 shrink-0 border-b border-neutral-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur dark:border-neutral-800 dark:bg-neutral-900/95">
+        <div className="mx-auto flex w-full max-w-6xl items-center gap-2 px-2 py-2 sm:px-4">
           <div className="min-w-0 flex-1">
             {/* Title stays on its own row on mobile so controls do not crush it. */}
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-base font-black sm:text-lg">نمونهٔ کتابخوان EPUB دیباچه</h1>
+              <h1 className="truncate text-sm font-black sm:text-base">{manifest?.title || SAMPLE_EPUB.title}</h1>
               <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-black text-amber-800">آزمایشی</span>
             </div>
-            <p className="mt-0.5 truncate text-xs text-neutral-500">
-              {manifest?.title || SAMPLE_EPUB.title} · جهت {manifest?.readingDirection === 'rtl' ? 'راست‌به‌چپ' : 'نامشخص'} · پیشرفت {progress.toLocaleString('fa-IR')}٪
+            <p role="status" className="mt-0.5 truncate text-[11px] text-neutral-500">
+              پیشرفت {progress.toLocaleString('fa-IR')}٪ · {status}
             </p>
           </div>
-          <div className="flex items-center gap-2">
-          <button type="button" aria-label="فهرست کتاب" onClick={() => setPanel(panel === 'toc' ? null : 'toc')} className="rounded-xl border border-neutral-200 p-2.5 dark:border-neutral-700">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <button type="button" aria-label="فهرست کتاب" title="فهرست کتاب" onClick={() => setPanel(panel === 'toc' ? null : 'toc')} className="rounded-xl border border-neutral-200 p-2 dark:border-neutral-700">
             <ListTree className="h-5 w-5" />
           </button>
-          <button type="button" aria-label="جست‌وجو در کتاب" onClick={() => setPanel(panel === 'search' ? null : 'search')} className="rounded-xl border border-neutral-200 p-2.5 dark:border-neutral-700">
+          <button type="button" aria-label="جست‌وجو در کتاب" title="جست‌وجو در کتاب" onClick={() => setPanel(panel === 'search' ? null : 'search')} className="rounded-xl border border-neutral-200 p-2 dark:border-neutral-700">
             <Search className="h-5 w-5" />
           </button>
-          <button type="button" aria-label="نشانک و یادداشت‌ها" onClick={() => setPanel(panel === 'annotations' ? null : 'annotations')} className="rounded-xl border border-neutral-200 p-2.5 dark:border-neutral-700">
+          <button type="button" aria-label="نشانک و یادداشت‌ها" title="نشانک و یادداشت‌ها" onClick={() => setPanel(panel === 'annotations' ? null : 'annotations')} className="rounded-xl border border-neutral-200 p-2 dark:border-neutral-700">
             <Bookmark className="h-5 w-5" />
           </button>
-          <button type="button" aria-label="تنظیمات مطالعه" onClick={() => setPanel(panel === 'settings' ? null : 'settings')} className="rounded-xl border border-neutral-200 p-2.5 dark:border-neutral-700">
+          <button type="button" aria-label="تنظیمات مطالعه" title="تنظیمات مطالعه" onClick={() => setPanel(panel === 'settings' ? null : 'settings')} className="rounded-xl border border-neutral-200 p-2 dark:border-neutral-700">
             <Settings2 className="h-5 w-5" />
           </button>
-          <a href="/" className="mr-auto rounded-xl bg-blue-600 px-3 py-2.5 text-sm font-black text-white sm:mr-0">بازگشت به دیباچه</a>
+          <a href="/" aria-label="بازگشت به دیباچه" title="بازگشت به دیباچه" className="rounded-xl bg-blue-600 p-2 text-white"><ArrowRight className="h-5 w-5" /></a>
           </div>
         </div>
         <div className="h-1 bg-neutral-200 dark:bg-neutral-800">
@@ -370,13 +371,9 @@ export default function EpubReaderPrototype() {
         </div>
       </header>
 
-      <section className="mx-auto max-w-6xl px-3 py-3 sm:px-5">
-        <div className="mb-3 rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-7 text-blue-950 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-50">
-          این مسیر فقط برای آزمایش است؛ دانلود EPUB خاموش است و هایلایت، یادداشت، نشانک و ادامهٔ مطالعه فعلاً فقط در همین مرورگر ذخیره می‌شوند. اتصال به حساب و پایگاه داده در مرحلهٔ بعد انجام می‌شود.
-        </div>
-
+      <div className="relative flex min-h-0 flex-1 flex-col">
         {panel && (
-          <section className="mb-3 rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+          <section className="absolute inset-x-2 bottom-2 top-2 z-40 overflow-y-auto rounded-3xl border border-neutral-200 bg-white p-4 shadow-2xl dark:border-neutral-800 dark:bg-neutral-900 sm:inset-x-auto sm:left-4 sm:w-[26rem]">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-black">
                 {panel === 'toc' ? 'فهرست کتاب' : panel === 'search' ? 'جست‌وجو در کتاب' : panel === 'settings' ? 'تنظیمات مطالعه' : 'هایلایت‌ها، یادداشت‌ها و نشانک‌ها'}
@@ -448,6 +445,16 @@ export default function EpubReaderPrototype() {
               </div>
             )}
 
+            {panel === 'settings' && (
+              <details className="mt-4 rounded-2xl bg-neutral-50 p-3 text-xs leading-6 text-neutral-500 dark:bg-neutral-800">
+                <summary className="cursor-pointer font-black text-neutral-700 dark:text-neutral-200">اطلاعات نمونهٔ آزمایشی</summary>
+                <p className="mt-2">دانلود EPUB خاموش است و دادهٔ مطالعه فعلاً فقط در همین مرورگر ذخیره می‌شود؛ اتصال به حساب و پایگاه داده در مرحلهٔ بعد است.</p>
+                <p>نسخهٔ EPUB: {SAMPLE_EPUB.version} · حجم فایل: {epubBytes ? `${epubBytes.toLocaleString('fa-IR')} بایت` : '—'} · آماده‌شدن: {loadMs === null ? '—' : `${loadMs.toLocaleString('fa-IR')} میلی‌ثانیه`}</p>
+                {epubSha256 && <p dir="ltr" className="truncate text-left">SHA-256: {epubSha256}</p>}
+                {position && <p dir="ltr" className="truncate text-left">CFI: {position.cfi}</p>}
+              </details>
+            )}
+
             {panel === 'annotations' && (
               <div>
                 <button type="button" onClick={addBookmark} className="mb-3 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-black text-white">
@@ -480,7 +487,7 @@ export default function EpubReaderPrototype() {
         )}
 
         {pendingSelection && (
-          <section className="mb-3 rounded-3xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/30">
+          <section className="absolute inset-x-2 bottom-2 z-40 max-h-[70dvh] overflow-y-auto rounded-3xl border border-amber-200 bg-amber-50 p-4 shadow-2xl dark:border-amber-900 dark:bg-amber-950 sm:inset-x-auto sm:left-4 sm:w-[26rem]">
             <p className="text-sm font-black">متن انتخاب‌شده</p>
             <p className="mt-1 line-clamp-3 text-sm leading-7">{pendingSelection.text}</p>
             <textarea
@@ -501,7 +508,7 @@ export default function EpubReaderPrototype() {
           </section>
         )}
 
-        <section className="relative overflow-hidden rounded-[1.75rem] border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+        <section className="relative min-h-0 flex-1 overflow-hidden bg-white dark:bg-neutral-900">
           {!manifest && !error && (
             <div className="absolute inset-0 z-10 grid place-items-center bg-white/90 dark:bg-neutral-900/90">
               <div className="text-center">
@@ -511,7 +518,7 @@ export default function EpubReaderPrototype() {
             </div>
           )}
           {error ? (
-            <div className="grid min-h-[55dvh] place-items-center p-6 text-center">
+            <div className="grid h-full place-items-center p-6 text-center">
               <div>
                 <BookOpen className="mx-auto h-10 w-10 text-red-500" />
                 <p className="mt-3 font-black">کتابخوان باز نشد</p>
@@ -519,28 +526,19 @@ export default function EpubReaderPrototype() {
               </div>
             </div>
           ) : (
-            <div ref={containerRef} data-testid="epub-reader" className="h-[calc(100dvh-220px)] min-h-[520px] w-full" />
+            <div ref={containerRef} data-testid="epub-reader" className="absolute inset-0 h-full w-full" />
           )}
         </section>
 
-        <nav className="mt-3 grid grid-cols-2 gap-3" aria-label="ورق‌زدن کتاب">
-          <button type="button" onClick={() => readerRef.current?.navigation.turnRight()} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-neutral-200 bg-white px-4 py-3 font-black dark:border-neutral-800 dark:bg-neutral-900">
+        <nav className="relative z-30 grid shrink-0 grid-cols-2 gap-2 border-t border-neutral-200 bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur dark:border-neutral-800 dark:bg-neutral-900/95" aria-label="ورق‌زدن کتاب">
+          <button type="button" onClick={() => readerRef.current?.navigation.turnRight()} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-neutral-200 bg-white px-4 py-2.5 font-black dark:border-neutral-800 dark:bg-neutral-900">
             <ChevronRight className="h-5 w-5" /> صفحهٔ قبل
           </button>
-          <button type="button" onClick={() => readerRef.current?.navigation.turnLeft()} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-blue-600 px-4 py-3 font-black text-white">
+          <button type="button" onClick={() => readerRef.current?.navigation.turnLeft()} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-blue-600 px-4 py-2.5 font-black text-white">
             صفحهٔ بعد <ChevronLeft className="h-5 w-5" />
           </button>
         </nav>
-
-        <footer className="mt-3 rounded-2xl bg-white px-4 py-3 text-xs leading-6 text-neutral-500 dark:bg-neutral-900">
-          <p role="status">{status}</p>
-          <p>
-            نسخهٔ EPUB: {SAMPLE_EPUB.version} · حجم فایل نمونه: {epubBytes ? `${epubBytes.toLocaleString('fa-IR')} بایت` : '—'} · زمان آماده‌شدن کتابخوان: {loadMs === null ? '—' : `${loadMs.toLocaleString('fa-IR')} میلی‌ثانیه`}
-          </p>
-          {epubSha256 && <p dir="ltr" className="truncate text-left">SHA-256: {epubSha256}</p>}
-          {position && <p dir="ltr" className="truncate text-left">CFI: {position.cfi}</p>}
-        </footer>
-      </section>
+      </div>
     </main>
   );
 }
