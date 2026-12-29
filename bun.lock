@@ -8,6 +8,7 @@
         "@prose-reader/archive-reader": "53.0.0",
         "@prose-reader/core": "53.0.0",
         "@prose-reader/enhancer-annotations": "53.0.0",
+        "@prose-reader/enhancer-gestures": "53.0.0",
         "@prose-reader/enhancer-search": "53.0.0",
         "@prose-reader/streamer": "53.0.0",
         "@tailwindcss/vite": "^4.1.14",
@@ -295,6 +296,8 @@
 
     "@prose-reader/enhancer-annotations": ["@prose-reader/enhancer-annotations@53.0.0", "", { "dependencies": { "@prose-reader/highlight": "^53.0.0" }, "peerDependencies": { "@prose-reader/core": "^53.0.0", "@prose-reader/shared": "^53.0.0", "rxjs": "^7.5.5" } }, "sha512-Sse9Q2JlknC2TWeSb8p4agj3YbjFn3OONjVIeya4BlcqI0mCEdjJ1CajcfnEcV5bnGjb63fNJ4qVpsuPUjM6Qg=="],
 
+    "@prose-reader/enhancer-gestures": ["@prose-reader/enhancer-gestures@53.0.0", "", { "peerDependencies": { "@prose-reader/core": "^53.0.0", "gesturx": "^14.0.0", "rxjs": "^7.5.5" } }, "sha512-WU7XodkEZ2RxOUnKdNZuuqUydVTH4K9FNt3igYU6IUIrHRaGOoDi1ydjfJZO9qIgEJoWcbXRrOaWrPrfxVoY8g=="],
+
     "@prose-reader/enhancer-search": ["@prose-reader/enhancer-search@53.0.0", "", { "dependencies": { "@prose-reader/shared": "^53.0.0" }, "peerDependencies": { "@prose-reader/core": "^53.0.0", "rxjs": "^7.5.5" } }, "sha512-Vmy5de5jipKCZbKmmdF4lpw3BaacmLmcSrF14kQKuG0ICpAuUEMWN+Olus7jdhIJZZCJ2peAnooi9aKfZdiGZQ=="],
 
     "@prose-reader/highlight": ["@prose-reader/highlight@53.0.0", "", { "peerDependencies": { "@prose-reader/core": "^53.0.0", "rxjs": "^7.5.5" } }, "sha512-IFYc8Rw8amzDAApxFVsYLfpCZecjLb0aghgl5KMTI0n20xV1tE5hFAe2mYnFiOTwM7u9USMNpMpA4wPZdzwfAQ=="],
@@ -550,6 +553,8 @@
     "generator-function": ["generator-function@2.0.1", "", {}, "sha512-SFdFmIJi+ybC0vjlHN0ZGVGHc3lgE0DxPAT0djjVg+kjOnSqclqmj0KQ7ykTOLP6YxoqOvuAODGdcHJn+43q3g=="],
 
     "gensync": ["gensync@1.0.0-beta.2", "", {}, "sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg=="],
+
+    "gesturx": ["gesturx@14.0.0", "", { "peerDependencies": { "rxjs": "7.x" } }, "sha512-lDKKU8vyLWkAlEK23pgD093ivcpzD9uBIrXBcX30GmJe1oJyPq0S5loUJNkJ5YOdeklDVegPBG0xQv05M69q+w=="],
 
     "get-intrinsic": ["get-intrinsic@1.3.0", "", { "dependencies": { "call-bind-apply-helpers": "^1.0.2", "es-define-property": "^1.0.1", "es-errors": "^1.3.0", "es-object-atoms": "^1.1.1", "function-bind": "^1.1.2", "get-proto": "^1.0.1", "gopd": "^1.2.0", "has-symbols": "^1.1.0", "hasown": "^2.0.2", "math-intrinsics": "^1.1.0" } }, "sha512-9fSjSaos/fRIVIp+xSJlE6lfwhES7LNtKaCBIamHsjr2na1BiABJPo0mOjjz8GJDURarmCPGqaiVg5mfjb98CQ=="],
 

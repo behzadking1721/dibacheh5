@@ -17,6 +17,7 @@
     "@prose-reader/archive-reader": "53.0.0",
     "@prose-reader/core": "53.0.0",
     "@prose-reader/enhancer-annotations": "53.0.0",
+    "@prose-reader/enhancer-gestures": "53.0.0",
     "@prose-reader/enhancer-search": "53.0.0",
     "@prose-reader/streamer": "53.0.0",
     "@tailwindcss/vite": "^4.1.14",

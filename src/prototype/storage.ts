@@ -28,6 +28,8 @@ export type PrototypeReaderSettings = {
   fontScale: number;
   theme: 'bright' | 'sepia' | 'night' | 'publisher';
   pageTurnMode: 'controlled' | 'scrollable';
+  lineHeight: number;
+  pageMargin: number;
 };
 
 const prefix = 'dibacheh:epub-reader-prototype:v1';

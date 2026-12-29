@@ -37,6 +37,19 @@ describe('EPUB reader prototype deployment compatibility', () => {
     ).toContain("frame-ancestors 'self'");
   });
 
+  test('reader uses familiar immersive e-reader gestures without losing selection', () => {
+    expect(component).toContain('gesturesEnhancer(createReader)');
+    expect(component).toContain("panNavigation: 'swipe'");
+    expect(component).toContain("reader.gestures.hooks.register('beforeTapGesture'");
+    expect(component).toContain('ratio >= 0.12');
+    expect(component).toContain('xRatio >= 0.2 && xRatio <= 0.8');
+    expect(component).toContain('data-testid="reader-top-controls"');
+    expect(component).toContain('data-testid="reader-bottom-controls"');
+    expect(component).toContain('data-testid="reader-slim-progress"');
+    expect(component).toContain('settings.lineHeight');
+    expect(component).toContain('settings.pageMargin');
+  });
+
   test('prototype route is a fullscreen, non-scrolling reader shell', () => {
     expect(component).toContain('data-testid="epub-reader-fullscreen"');
     expect(component).toContain('fixed inset-0 flex h-dvh flex-col overflow-hidden');

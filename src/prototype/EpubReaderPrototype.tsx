@@ -4,8 +4,9 @@ import { Streamer } from '@prose-reader/streamer';
 import { createArchiveFromJszip } from '@prose-reader/archive-reader/archives/createArchiveFromJszip';
 import { annotationsEnhancer, type Annotation } from '@prose-reader/enhancer-annotations';
 import { searchEnhancer } from '@prose-reader/enhancer-search';
+import { gesturesEnhancer } from '@prose-reader/enhancer-gestures';
 import JSZip from 'jszip';
-import { BehaviorSubject, Subscription } from 'rxjs';
+import { BehaviorSubject, Subscription, of } from 'rxjs';
 import {
   Bookmark,
   BookOpen,
@@ -31,7 +32,7 @@ import {
   type PrototypeReadingPosition,
 } from './storage';
 
-const createPrototypeReader = annotationsEnhancer(searchEnhancer(createReader));
+const createPrototypeReader = annotationsEnhancer(searchEnhancer(gesturesEnhancer(createReader)));
 type PrototypeReader = ReturnType<typeof createPrototypeReader>;
 type TocItem = NonNullable<Manifest['nav']>['toc'][number];
 type Panel = 'toc' | 'search' | 'settings' | 'annotations' | null;
@@ -41,6 +42,16 @@ const defaultSettings: PrototypeReaderSettings = {
   fontScale: 1.05,
   theme: 'bright',
   pageTurnMode: 'controlled',
+  lineHeight: 2,
+  pageMargin: 16,
+};
+
+type PageInfo = {
+  chapterTitle: string;
+  page: number | null;
+  totalPages: number | null;
+  chapterPage: number | null;
+  chapterPages: number | null;
 };
 
 const toProseAnnotation = (record: PrototypeAnnotationRecord): Annotation => ({
@@ -99,6 +110,26 @@ export default function EpubReaderPrototype() {
   const [readerReady, setReaderReady] = useState(false);
   const [loadTimedOut, setLoadTimedOut] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [pageInfo, setPageInfo] = useState<PageInfo>({
+    chapterTitle: '',
+    page: null,
+    totalPages: null,
+    chapterPage: null,
+    chapterPages: null,
+  });
+  const panelRef = useRef<Panel>(null);
+  const pendingSelectionRef = useRef<PendingSelection | null>(null);
+
+  useEffect(() => {
+    panelRef.current = panel;
+    if (panel) setControlsVisible(true);
+  }, [panel]);
+
+  useEffect(() => {
+    pendingSelectionRef.current = pendingSelection;
+    if (pendingSelection) setControlsVisible(true);
+  }, [pendingSelection]);
 
   const storageKeys = useMemo(() => {
     if (!epubSha256) return null;
@@ -244,17 +275,25 @@ export default function EpubReaderPrototype() {
             return new URL(item.href);
           },
           annotations: { annotations$ },
+          gestures: {
+            // Familiar e-reader interaction: swipe turns a page, edge taps
+            // turn pages, and a center tap is handled below to show/hide
+            // Dibacheh's controls. Pinch zoom stays off in the prototype so
+            // it cannot fight text selection.
+            panNavigation: 'swipe',
+            zoomMaxScale: 1,
+          },
           target: validPosition ? { type: 'cfi', value: validPosition.cfi } : undefined,
           spreadMode: 'never',
           pageTurnMode: savedSettings.pageTurnMode,
           pageTurnDirection: 'horizontal',
           fontScale: savedSettings.fontScale,
-          lineHeight: 2,
+          lineHeight: savedSettings.lineHeight,
           theme: savedSettings.theme,
-          pageMarginTop: 16,
-          pageMarginRight: 16,
-          pageMarginBottom: 16,
-          pageMarginLeft: 16,
+          pageMarginTop: savedSettings.pageMargin,
+          pageMarginRight: savedSettings.pageMargin,
+          pageMarginBottom: savedSettings.pageMargin,
+          pageMarginLeft: savedSettings.pageMargin,
         });
         readerRef.current = reader;
 
@@ -289,8 +328,55 @@ export default function EpubReaderPrototype() {
             setStatus(`هایلایت انتخاب شد: ${annotation.highlightedText || annotation.cfi}`);
           }),
         );
+        cleanups.push(
+          reader.gestures.hooks.register('beforeTapGesture', ({ event$ }) => {
+            let allowed = true;
+            event$.subscribe(({ event }) => {
+              if (panelRef.current || pendingSelectionRef.current) {
+                allowed = false;
+                return;
+              }
+              const rect = containerRef.current?.getBoundingClientRect();
+              if (!rect || rect.width <= 0) return;
+              const ratio = (event.center.x - rect.left) / rect.width;
+              // Prose's built-in edge zones are 15-20%. Narrow them to the
+              // outer 12% and leave a quiet buffer before the center zone,
+              // so selecting text near the margins does not turn the page.
+              if ((ratio >= 0.12 && ratio < 0.2) || (ratio > 0.8 && ratio <= 0.88)) {
+                allowed = false;
+              }
+            });
+            return of(allowed);
+          }),
+        );
+        subscriptions.add(
+          reader.gestures.gestures$.subscribe((gesture) => {
+            if (gesture.type !== 'tap' || gesture.handled) return;
+            if (panelRef.current || pendingSelectionRef.current) return;
+            const rect = containerRef.current?.getBoundingClientRect();
+            if (!rect || rect.width <= 0 || rect.height <= 0) return;
+            const xRatio = (gesture.gestureEvent.center.x - rect.left) / rect.width;
+            const yRatio = (gesture.gestureEvent.center.y - rect.top) / rect.height;
+            if (xRatio >= 0.2 && xRatio <= 0.8 && yRatio >= 0.16 && yRatio <= 0.84) {
+              setControlsVisible((visible) => !visible);
+            }
+          }),
+        );
         subscriptions.add(
           reader.pagination.state$.subscribe((state) => {
+            setPageInfo({
+              chapterTitle: state.begin.chapterInfo?.title || '',
+              page:
+                typeof state.begin.absolutePageIndex === 'number'
+                  ? state.begin.absolutePageIndex + 1
+                  : null,
+              totalPages: state.numberOfTotalPages || null,
+              chapterPage:
+                typeof state.begin.pageIndexInSpineItem === 'number'
+                  ? state.begin.pageIndexInSpineItem + 1
+                  : null,
+              chapterPages: state.begin.numberOfPagesInSpineItem || null,
+            });
             if (state.isSettled) {
               setReaderReady(true);
               setLoadTimedOut(false);
@@ -412,7 +498,11 @@ export default function EpubReaderPrototype() {
       fontScale: next.fontScale,
       theme: next.theme,
       pageTurnMode: next.pageTurnMode,
-      lineHeight: 2,
+      lineHeight: next.lineHeight,
+      pageMarginTop: next.pageMargin,
+      pageMarginRight: next.pageMargin,
+      pageMarginBottom: next.pageMargin,
+      pageMarginLeft: next.pageMargin,
     });
   };
 
@@ -500,19 +590,26 @@ export default function EpubReaderPrototype() {
   };
 
   const progress = Math.round((position?.percentageEstimateOfBook || 0) * 100);
+  const pageLabel =
+    pageInfo.page && pageInfo.totalPages
+      ? `صفحهٔ ${pageInfo.page.toLocaleString('fa-IR')} از حدود ${pageInfo.totalPages.toLocaleString('fa-IR')}`
+      : pageInfo.chapterPage && pageInfo.chapterPages
+        ? `صفحهٔ ${pageInfo.chapterPage.toLocaleString('fa-IR')} از ${pageInfo.chapterPages.toLocaleString('fa-IR')} فصل`
+        : 'صفحهٔ —';
+  const chapterLabel = pageInfo.chapterTitle || manifest?.title || SAMPLE_EPUB.title;
 
   return (
     <main dir="rtl" data-testid="epub-reader-fullscreen" className="fixed inset-0 flex h-dvh flex-col overflow-hidden bg-neutral-100 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
-      <header className="relative z-30 shrink-0 border-b border-neutral-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur dark:border-neutral-800 dark:bg-neutral-900/95">
+      <header data-testid="reader-top-controls" className={`absolute inset-x-0 top-0 z-30 border-b border-neutral-200 bg-white/92 pt-[env(safe-area-inset-top)] shadow-sm backdrop-blur transition-all duration-200 dark:border-neutral-800 dark:bg-neutral-900/92 ${controlsVisible ? 'translate-y-0 opacity-100' : 'pointer-events-none invisible -translate-y-[110%] opacity-0'}`}>
         <div className="mx-auto flex w-full max-w-6xl items-center gap-2 px-2 py-2 sm:px-4">
           <div className="min-w-0 flex-1">
             {/* Title stays on its own row on mobile so controls do not crush it. */}
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-sm font-black sm:text-base">{manifest?.title || SAMPLE_EPUB.title}</h1>
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-black text-amber-800">آزمایشی</span>
+            <div className="flex flex-nowrap items-center gap-1.5">
+              <h1 className="truncate text-[13px] font-black sm:text-base">{manifest?.title || SAMPLE_EPUB.title}</h1>
+              <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-800">آزمایشی</span>
             </div>
             <p role="status" className="mt-0.5 truncate text-[11px] text-neutral-500">
-              پیشرفت {progress.toLocaleString('fa-IR')}٪ · {status}
+              {chapterLabel} · {pageLabel} · {progress.toLocaleString('fa-IR')}٪ · {status}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
@@ -531,14 +628,11 @@ export default function EpubReaderPrototype() {
           <a href="/" aria-label="بازگشت به دیباچه" title="بازگشت به دیباچه" className="rounded-xl bg-blue-600 p-2 text-white"><ArrowRight className="h-5 w-5" /></a>
           </div>
         </div>
-        <div className="h-1 bg-neutral-200 dark:bg-neutral-800">
-          <div className="h-full bg-blue-600 transition-all" style={{ width: `${progress}%` }} />
-        </div>
       </header>
 
-      <div className="relative flex min-h-0 flex-1 flex-col">
+      <div className="absolute inset-0">
         {panel && (
-          <section className="absolute inset-x-2 bottom-2 top-2 z-40 overflow-y-auto rounded-3xl border border-neutral-200 bg-white p-4 shadow-2xl dark:border-neutral-800 dark:bg-neutral-900 sm:inset-x-auto sm:left-4 sm:w-[26rem]">
+          <section className="absolute inset-x-2 bottom-24 top-[calc(env(safe-area-inset-top)+4.75rem)] z-40 overflow-y-auto rounded-3xl border border-neutral-200 bg-white p-4 shadow-2xl dark:border-neutral-800 dark:bg-neutral-900 sm:inset-x-auto sm:left-4 sm:w-[26rem]">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-black">
                 {panel === 'toc' ? 'فهرست کتاب' : panel === 'search' ? 'جست‌وجو در کتاب' : panel === 'settings' ? 'تنظیمات مطالعه' : 'هایلایت‌ها، یادداشت‌ها و نشانک‌ها'}
@@ -607,7 +701,37 @@ export default function EpubReaderPrototype() {
                     <option value="scrollable">اسکرول پیوسته</option>
                   </select>
                 </label>
+                <label className="text-sm font-bold">
+                  فاصلهٔ خط‌ها: {settings.lineHeight.toLocaleString('fa-IR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+                  <input
+                    type="range"
+                    min="1.6"
+                    max="2.4"
+                    step="0.1"
+                    value={settings.lineHeight}
+                    onChange={(event) => updateSettings({ ...settings, lineHeight: Number(event.target.value) })}
+                    className="mt-2 w-full"
+                  />
+                </label>
+                <label className="text-sm font-bold">
+                  حاشیهٔ صفحه: {settings.pageMargin.toLocaleString('fa-IR')} پیکسل
+                  <input
+                    type="range"
+                    min="8"
+                    max="36"
+                    step="4"
+                    value={settings.pageMargin}
+                    onChange={(event) => updateSettings({ ...settings, pageMargin: Number(event.target.value) })}
+                    className="mt-2 w-full"
+                  />
+                </label>
               </div>
+            )}
+
+            {panel === 'settings' && (
+              <p className="mt-4 rounded-2xl bg-blue-50 p-3 text-xs font-bold leading-6 text-blue-900 dark:bg-blue-950/50 dark:text-blue-100">
+                وسط صفحه را بزن تا کنترل‌ها پنهان یا آشکار شوند. لبهٔ چپ صفحهٔ بعد و لبهٔ راست صفحهٔ قبل است؛ سوایپ هم صفحه را ورق می‌زند.
+              </p>
             )}
 
             {panel === 'settings' && (
@@ -658,7 +782,7 @@ export default function EpubReaderPrototype() {
         )}
 
         {pendingSelection && (
-          <section className="absolute inset-x-2 bottom-2 z-40 max-h-[70dvh] overflow-y-auto rounded-3xl border border-amber-200 bg-amber-50 p-4 shadow-2xl dark:border-amber-900 dark:bg-amber-950 sm:inset-x-auto sm:left-4 sm:w-[26rem]">
+          <section className="absolute inset-x-2 bottom-24 z-40 max-h-[70dvh] overflow-y-auto rounded-3xl border border-amber-200 bg-amber-50 p-4 shadow-2xl dark:border-amber-900 dark:bg-amber-950 sm:inset-x-auto sm:left-4 sm:w-[26rem]">
             <p className="text-sm font-black">متن انتخاب‌شده</p>
             <p className="mt-1 line-clamp-3 text-sm leading-7">{pendingSelection.text}</p>
             <textarea
@@ -679,7 +803,7 @@ export default function EpubReaderPrototype() {
           </section>
         )}
 
-        <section className="relative min-h-0 flex-1 overflow-hidden bg-white dark:bg-neutral-900">
+        <section className="absolute inset-0 overflow-hidden bg-white dark:bg-neutral-900">
           {!manifest && !error && (
             <div className="absolute inset-0 z-10 grid place-items-center bg-white/90 dark:bg-neutral-900/90">
               <div className="text-center">
@@ -700,7 +824,7 @@ export default function EpubReaderPrototype() {
             <div ref={containerRef} data-testid="epub-reader" className="absolute inset-0 h-full w-full" />
           )}
           {loadTimedOut && !readerReady && !error && (
-            <div className="absolute inset-x-3 bottom-3 z-20 rounded-3xl border border-amber-200 bg-amber-50/95 p-4 text-center shadow-2xl dark:border-amber-900 dark:bg-amber-950/95">
+            <div className="absolute inset-x-3 bottom-24 z-20 rounded-3xl border border-amber-200 bg-amber-50/95 p-4 text-center shadow-2xl dark:border-amber-900 dark:bg-amber-950/95">
               <p className="text-sm font-black">کتاب هنوز باز نشده است</p>
               <p className="mt-1 text-xs leading-6 text-neutral-600 dark:text-neutral-300">
                 جزئیات فنی در تنظیمات ثبت شده است. یک بار دیگر تلاش کن؛ اگر باز هم نشد، از همان بخش عکس بگیر.
@@ -717,14 +841,37 @@ export default function EpubReaderPrototype() {
           )}
         </section>
 
-        <nav className="relative z-30 grid shrink-0 grid-cols-2 gap-2 border-t border-neutral-200 bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur dark:border-neutral-800 dark:bg-neutral-900/95" aria-label="ورق‌زدن کتاب">
-          <button type="button" onClick={() => readerRef.current?.navigation.turnRight()} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-neutral-200 bg-white px-4 py-2.5 font-black dark:border-neutral-800 dark:bg-neutral-900">
-            <ChevronRight className="h-5 w-5" /> صفحهٔ قبل
+        {controlsVisible && readerReady && !panel && !pendingSelection && (
+          <p data-testid="reader-gesture-hint" className="pointer-events-none absolute bottom-24 left-1/2 z-20 w-max max-w-[92vw] -translate-x-1/2 rounded-full bg-neutral-950/72 px-3 py-1.5 text-center text-[11px] font-bold text-white shadow-lg backdrop-blur">
+            وسط صفحه: کنترل‌ها · لبهٔ چپ: بعد · لبهٔ راست: قبل · سوایپ: ورق‌زدن
+          </p>
+        )}
+
+        {!controlsVisible && (
+          <p data-testid="reader-status-pill" className="pointer-events-none absolute bottom-3 left-1/2 z-20 w-max max-w-[92vw] -translate-x-1/2 truncate rounded-full bg-neutral-950/58 px-3 py-1 text-center text-[11px] font-bold text-white backdrop-blur">
+            {chapterLabel} · {pageLabel} · {progress.toLocaleString('fa-IR')}٪
+          </p>
+        )}
+
+        <nav data-testid="reader-bottom-controls" className={`absolute inset-x-0 bottom-0 z-30 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-t border-neutral-200 bg-white/92 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-8px_30px_rgba(0,0,0,0.08)] backdrop-blur transition-all duration-200 dark:border-neutral-800 dark:bg-neutral-900/92 ${controlsVisible ? 'translate-y-0 opacity-100' : 'pointer-events-none invisible translate-y-[110%] opacity-0'}`} aria-label="ورق‌زدن کتاب">
+          <button type="button" onClick={() => readerRef.current?.navigation.turnRight()} className="inline-flex items-center justify-center gap-1 rounded-2xl border border-neutral-200 bg-white px-3 py-2.5 text-sm font-black dark:border-neutral-800 dark:bg-neutral-900">
+            <ChevronRight className="h-5 w-5" /> قبل
           </button>
-          <button type="button" onClick={() => readerRef.current?.navigation.turnLeft()} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-blue-600 px-4 py-2.5 font-black text-white">
-            صفحهٔ بعد <ChevronLeft className="h-5 w-5" />
+          <div className="min-w-0 text-center">
+            <p className="max-w-36 truncate text-[11px] font-black text-neutral-700 dark:text-neutral-200">{chapterLabel}</p>
+            <p className="mt-0.5 whitespace-nowrap text-[11px] font-bold text-neutral-500">{pageLabel} · {progress.toLocaleString('fa-IR')}٪</p>
+            <button type="button" onClick={addBookmark} aria-label="نشانک سریع همین صفحه" title="نشانک سریع همین صفحه" className="mt-1 inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-black text-blue-700 dark:bg-blue-950/60 dark:text-blue-200">
+              <Bookmark className="h-3.5 w-3.5" /> نشانک
+            </button>
+          </div>
+          <button type="button" onClick={() => readerRef.current?.navigation.turnLeft()} className="inline-flex items-center justify-center gap-1 rounded-2xl bg-blue-600 px-3 py-2.5 text-sm font-black text-white">
+            بعد <ChevronLeft className="h-5 w-5" />
           </button>
         </nav>
+
+        <div data-testid="reader-slim-progress" className="pointer-events-none absolute inset-x-0 bottom-0 z-40 h-[3px] bg-neutral-950/12" aria-hidden="true">
+          <div className="absolute bottom-0 right-0 h-full bg-blue-600 transition-all" style={{ width: `${progress}%` }} />
+        </div>
       </div>
     </main>
   );
