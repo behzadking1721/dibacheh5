@@ -39,7 +39,10 @@ describe('EPUB reader prototype deployment compatibility', () => {
 
   test('reader uses familiar immersive e-reader gestures without losing selection', () => {
     expect(component).toContain('gesturesEnhancer(createReader)');
-    expect(component).toContain("panNavigation: 'swipe'");
+    // Built-in Prose swipe needs ~0.9 px/ms; custom short-drag/flick instead.
+    expect(component).toContain('panNavigation: false');
+    expect(component).toContain('decideSwipe');
+    expect(component).toContain('data-testid="reader-swipe-surface"');
     expect(component).toContain("reader.gestures.hooks.register('beforeTapGesture'");
     expect(component).toContain('ratio >= 0.12');
     expect(component).toContain('xRatio >= 0.2 && xRatio <= 0.8');

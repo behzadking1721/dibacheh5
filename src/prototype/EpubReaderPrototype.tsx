@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { generateSampleEpub, SAMPLE_EPUB, sha256Hex } from './epub/sampleBook';
+import { decideSwipe, swipeSurfaceOffset, SWIPE_EARLY_COMMIT_RATIO, type SwipeDecision } from './swipe';
 import {
   prototypeStorageKey,
   readJson,
@@ -120,6 +121,19 @@ export default function EpubReaderPrototype() {
   });
   const panelRef = useRef<Panel>(null);
   const pendingSelectionRef = useRef<PendingSelection | null>(null);
+  const surfaceRef = useRef<HTMLDivElement | null>(null);
+  const swipeEdgeRef = useRef<HTMLDivElement | null>(null);
+  const settingsRef = useRef<PrototypeReaderSettings>(defaultSettings);
+  const readerReadyRef = useRef(false);
+  const selectionActiveRef = useRef(false);
+  const swipeStateRef = useRef<{ axis: 'unknown' | 'horizontal' | 'vertical' | 'ignored'; committed: boolean }>({
+    axis: 'ignored',
+    committed: false,
+  });
+  const lastSwipeTurnRef = useRef(0);
+
+  useEffect(() => { settingsRef.current = settings; }, [settings]);
+  useEffect(() => { readerReadyRef.current = readerReady; }, [readerReady]);
 
   useEffect(() => {
     panelRef.current = panel;
@@ -276,11 +290,12 @@ export default function EpubReaderPrototype() {
           },
           annotations: { annotations$ },
           gestures: {
-            // Familiar e-reader interaction: swipe turns a page, edge taps
-            // turn pages, and a center tap is handled below to show/hide
-            // Dibacheh's controls. Pinch zoom stays off in the prototype so
-            // it cannot fight text selection.
-            panNavigation: 'swipe',
+            // Prose's built-in swipe needs ~0.9 px/ms lift velocity, far
+            // too hard on Android. Pan events are handled below with a
+            // Moon+ Reader-like short-drag/flick decision instead; edge
+            // and center taps stay Prose tap gestures. Pinch zoom stays
+            // off so it cannot fight text selection.
+            panNavigation: false,
             zoomMaxScale: 1,
           },
           target: validPosition ? { type: 'cfi', value: validPosition.cfi } : undefined,
@@ -350,7 +365,89 @@ export default function EpubReaderPrototype() {
           }),
         );
         subscriptions.add(
+          reader.selection.selection$.subscribe((selection) => {
+            const range = selection?.selection;
+            selectionActiveRef.current = !!range && !range.isCollapsed && range.toString().trim().length > 0;
+          }),
+        );
+        const resetSwipeSurface = (animate: boolean) => {
+          // Visual feedback lives on an overlay strip, never on the iframe
+          // surface itself: transforming the iframe shifts its rect and
+          // shrinks the forwarded pointer delta, eating the swipe.
+          const edge = swipeEdgeRef.current;
+          if (!edge) return;
+          edge.style.transition = animate ? 'opacity 180ms ease-out, transform 180ms ease-out' : 'none';
+          edge.style.opacity = '0';
+          edge.style.transform = '';
+        };
+        const commitSwipe = (decision: SwipeDecision) => {
+          if (!decision) { resetSwipeSurface(true); return; }
+          const now = performance.now();
+          if (now - lastSwipeTurnRef.current < 320) { resetSwipeSurface(true); return; }
+          lastSwipeTurnRef.current = now;
+          swipeStateRef.current.committed = true;
+          // RTL: swipe right = next page (turnLeft), swipe left = previous.
+          if (decision === 'next') reader.navigation.turnLeft();
+          else reader.navigation.turnRight();
+          resetSwipeSurface(true);
+        };
+        subscriptions.add(
           reader.gestures.gestures$.subscribe((gesture) => {
+            if (gesture.type === 'pan') {
+              const event = gesture.gestureEvent;
+              const state = swipeStateRef.current;
+              if (event.type === 'panStart') {
+                const blocked =
+                  !!panelRef.current ||
+                  !!pendingSelectionRef.current ||
+                  selectionActiveRef.current ||
+                  !readerReadyRef.current ||
+                  settingsRef.current.pageTurnMode === 'scrollable' ||
+                  event.pointers.length > 1;
+                swipeStateRef.current = { axis: blocked ? 'ignored' : 'unknown', committed: false };
+                resetSwipeSurface(false);
+                return;
+              }
+              if (state.axis === 'ignored' || state.committed) return;
+              if (selectionActiveRef.current || pendingSelectionRef.current || panelRef.current || event.pointers.length > 1) {
+                state.axis = 'ignored';
+                resetSwipeSurface(true);
+                return;
+              }
+              const rect = containerRef.current?.getBoundingClientRect();
+              const width = rect?.width || window.innerWidth;
+              if (event.type === 'panMove') {
+                if (state.axis === 'unknown' && Math.hypot(event.deltaX, event.deltaY) > 14) {
+                  state.axis = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? 'vertical' : 'horizontal';
+                }
+                if (state.axis !== 'horizontal') return;
+                const edge = swipeEdgeRef.current;
+                if (edge) {
+                  const offset = swipeSurfaceOffset(event.deltaX);
+                  edge.style.transition = 'none';
+                  edge.style.opacity = String(Math.min(1, Math.abs(event.deltaX) / 70));
+                  edge.style.transform = `translateX(${offset}px)`;
+                  edge.style.background =
+                    event.deltaX > 0
+                      ? 'linear-gradient(to left, transparent, rgba(37,99,235,0.28))'
+                      : 'linear-gradient(to right, transparent, rgba(37,99,235,0.28))';
+                  edge.style.left = event.deltaX > 0 ? '0' : 'auto';
+                  edge.style.right = event.deltaX > 0 ? 'auto' : '0';
+                }
+                if (Math.abs(event.deltaX) >= width * SWIPE_EARLY_COMMIT_RATIO) {
+                  commitSwipe(decideSwipe({ deltaX: event.deltaX, deltaY: event.deltaY, velocityX: event.velocityX, width }));
+                }
+                return;
+              }
+              if (event.type === 'panEnd') {
+                const decision = state.axis === 'vertical'
+                  ? null
+                  : decideSwipe({ deltaX: event.deltaX, deltaY: event.deltaY, velocityX: event.velocityX, width });
+                diagnostic(`swipe dx=${Math.round(event.deltaX)} dy=${Math.round(event.deltaY)} v=${event.velocityX.toFixed(2)} axis=${state.axis} decision=${decision || 'none'}`);
+                commitSwipe(decision);
+              }
+              return;
+            }
             if (gesture.type !== 'tap' || gesture.handled) return;
             if (panelRef.current || pendingSelectionRef.current) return;
             const rect = containerRef.current?.getBoundingClientRect();
@@ -821,7 +918,12 @@ export default function EpubReaderPrototype() {
               </div>
             </div>
           ) : (
-            <div ref={containerRef} data-testid="epub-reader" className="absolute inset-0 h-full w-full" />
+            <>
+            <div ref={surfaceRef} data-testid="reader-swipe-surface" className="absolute inset-0">
+              <div ref={containerRef} data-testid="epub-reader" className="absolute inset-0 h-full w-full" />
+            </div>
+            <div ref={swipeEdgeRef} data-testid="reader-swipe-edge" aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-14 opacity-0 will-change-transform" />
+            </>
           )}
           {loadTimedOut && !readerReady && !error && (
             <div className="absolute inset-x-3 bottom-24 z-20 rounded-3xl border border-amber-200 bg-amber-50/95 p-4 text-center shadow-2xl dark:border-amber-900 dark:bg-amber-950/95">
@@ -843,7 +945,7 @@ export default function EpubReaderPrototype() {
 
         {controlsVisible && readerReady && !panel && !pendingSelection && (
           <p data-testid="reader-gesture-hint" className="pointer-events-none absolute bottom-24 left-1/2 z-20 w-max max-w-[92vw] -translate-x-1/2 rounded-full bg-neutral-950/72 px-3 py-1.5 text-center text-[11px] font-bold text-white shadow-lg backdrop-blur">
-            وسط صفحه: کنترل‌ها · لبهٔ چپ: بعد · لبهٔ راست: قبل · سوایپ: ورق‌زدن
+            وسط صفحه: کنترل‌ها · لبهٔ چپ: بعد · لبهٔ راست: قبل · سوایپ کوتاه: ورق‌زدن
           </p>
         )}
 
