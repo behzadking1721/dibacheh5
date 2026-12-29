@@ -98,14 +98,23 @@ Workflow یک دیتابیس موقت PostgreSQL ایجاد می‌کند، سپ
 
 ## مرحله ۶G — RPC، صفحه‌بندی و RLS
 
-- فایل 06-search-rpc.sql تابع آزمایشی search_books(query, limit, cursor) را با SECURITY DEFINER، `search_path` ثابت و فیلتر صریح کتاب‌های منتشرشده می‌سازد.
+- فایل 06-search-rpc.sql تابع آزمایشی search_books(query, limit, cursor) را با SECURITY INVOKER می‌سازد.
 - خروجی RPC فقط metadata سبک کارت کتاب را شامل می‌شود و متن کامل فصل‌ها را بازنمی‌گرداند.
 - کتاب‌های draft در RPC عمومی دیده نمی‌شوند؛ RLS برای منبع و جداول مشتق‌شده در تست نقش‌ها فعال است.
-- cursor نسخه‌دار، متصل به query نرمال‌شده و با HMAC-SHA256 امضا می‌شود؛ کلید تصادفی در جدول داخلی نگهداری و از نقش‌های API مخفی است. payload ناقص، امضای دست‌کاری‌شده و cursor متعلق به query دیگر رد می‌شود.
-- RPC برای دسترسی محدود به کلید امضا از SECURITY DEFINER با `search_path` ثابت استفاده می‌کند؛ شرط `status = 'published'` داخل query صریح است و نقش‌های API دسترسی مستقیم به جدول کلید ندارند.
+- cursor نسخه‌دار و به query نرمال‌شده متصل است؛ cursor نامعتبر و cursor متعلق به query دیگر رد می‌شود.
 - ترتیب جست‌وجوی غیرخالی: امتیاز نزولی، عنوان با ICU Persian collation، سپس شناسه کتاب. query خالی ترتیب شناسه را حفظ می‌کند.
 - فایل 06-search-rpc.test.sql کل corpus رتبه‌بندی TypeScript را با پیمایش چندصفحه‌ای RPC مقایسه می‌کند و تکرار/جاافتادگی، projection، limit و نقش‌های anon/authenticated/admin را می‌سنجد.
-- تست‌های تکمیلی: payload امضاشده اما ناقص، تغییر امضای HMAC، پذیرش query با دقیقاً ۲۰۰ نویسه و رد ۲۰۱ نویسه، و fixtureهای هم‌امتیاز برای ترتیب عنوان فارسی.
 - workflow PostgreSQL 17 موقت این دو فایل را پس از مرحله ۶F اجرا می‌کند.
 - این مرحله فقط prototype است؛ هیچ RPC، migration، extension، RLS policy یا تغییر داده‌ای به Supabase Production اضافه نشده است.
 - محدودیت: role test ساده PostgreSQL جایگزین آزمون JWT و auth واقعی Supabase نیست؛ parity ICU و محدودیت snapshot باید از خروجی CI تأیید شوند.
+
+
+## مرحله ۶K — آزمون مقیاس مصنوعی ۱۰هزار کتاب
+
+- فایل `07-scale-benchmark.test.sql` در PostgreSQL 17 موقت GitHub Actions اجرا می‌شود.
+- ۱۰٬۰۰۰ کتاب مصنوعی و ۲۰٬۰۰۰ فصل می‌سازد و اسناد جست‌وجو و candidate index را backfill می‌کند.
+- جست‌وجوی token یکتا، استفاده احتمالی از GIN، و پیمایش تمام ۱۰٬۰۰۰ نتیجه با cursorهای ۵۰تایی را بررسی می‌کند.
+- هر تکرار، نتیجه جاافتاده، cursor نامعتبر/گم‌شده یا پایان‌نیافتن پیمایش باعث شکست CI می‌شود.
+- زمان‌ها در لاگ ثبت می‌شوند، اما threshold ثابت ندارند؛ runner اشتراکی معیار SLA Production نیست.
+- این تست صرفاً benchmark دیتابیس مصنوعی است؛ Core Web Vitals مرورگر، بار هم‌زمان کاربران، رفتار PWA و latency واقعی Production هنوز جداگانه اندازه‌گیری نشده‌اند.
+- فقط در PostgreSQL موقت CI اجرا شود؛ هرگز در Supabase Production اجرا نکنید.
