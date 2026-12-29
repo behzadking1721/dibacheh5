@@ -92,6 +92,24 @@ describe('catalog data client contract', () => {
     expect(detail && 'content' in detail.chapters[0]).toBe(false);
   });
 
+  test('detail accepts database-supported zero and historical publication years', async () => {
+    for (const year of [0, -3000]) {
+      const request: CatalogRequest = async <T>(path) =>
+        (path.includes('/books?') ? [{ ...detailRow, publish_year: year }] : []) as T;
+      const client = createCatalogDataClient(request);
+      await expect(client.getDetail(7)).resolves.toMatchObject({ publishYear: year });
+    }
+  });
+
+  test('detail rejects publication years outside the database constraint', async () => {
+    for (const year of [-3001, 2101]) {
+      const request: CatalogRequest = async <T>(path) =>
+        (path.includes('/books?') ? [{ ...detailRow, publish_year: year }] : []) as T;
+      const client = createCatalogDataClient(request);
+      await expect(client.getDetail(7)).rejects.toThrow('publish_year');
+    }
+  });
+
   test('detail returns null for missing or unpublished books without requesting chapters', async () => {
     const calls: string[] = [];
     const request: CatalogRequest = async <T>(path) => {
