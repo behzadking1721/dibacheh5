@@ -22,7 +22,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { generateSampleEpub, SAMPLE_EPUB, sha256Hex } from './epub/sampleBook';
+import { sha256Hex } from './epub/builder';
+import { resolvePrototypeBook } from './books';
 import { decideSwipe, swipeSurfaceOffset, SWIPE_EARLY_COMMIT_RATIO, type SwipeDecision } from './swipe';
 import {
   prototypeStorageKey,
@@ -87,6 +88,7 @@ function TocList({ items, onSelect }: { items: TocItem[]; onSelect: (item: TocIt
 }
 
 export default function EpubReaderPrototype() {
+  const prototypeBook = useMemo(() => resolvePrototypeBook(window.location.search), []);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const readerRef = useRef<PrototypeReader | null>(null);
   const annotationsSubjectRef = useRef<BehaviorSubject<Annotation[]> | null>(null);
@@ -103,10 +105,10 @@ export default function EpubReaderPrototype() {
   const [position, setPosition] = useState<PrototypeReadingPosition | null>(null);
   const [pendingSelection, setPendingSelection] = useState<PendingSelection | null>(null);
   const [noteDraft, setNoteDraft] = useState('');
-  const [searchQuery, setSearchQuery] = useState('چراغ‌راه');
+  const [searchQuery, setSearchQuery] = useState(prototypeBook.defaultSearch);
   const [searchResults, setSearchResults] = useState<string[]>([]);
   const [searching, setSearching] = useState(false);
-  const [status, setStatus] = useState('در حال ساخت EPUB نمونه و بارگذاری کتابخوان…');
+  const [status, setStatus] = useState(`در حال ساخت EPUB «${prototypeBook.title}» و بارگذاری کتابخوان…`);
   const [diagnostics, setDiagnostics] = useState<string[]>([]);
   const [readerReady, setReaderReady] = useState(false);
   const [loadTimedOut, setLoadTimedOut] = useState(false);
@@ -131,6 +133,7 @@ export default function EpubReaderPrototype() {
     committed: false,
   });
   const lastSwipeTurnRef = useRef(0);
+  const loadTimeoutRef = useRef<number | null>(null);
 
   useEffect(() => { settingsRef.current = settings; }, [settings]);
   useEffect(() => { readerReadyRef.current = readerReady; }, [readerReady]);
@@ -148,11 +151,11 @@ export default function EpubReaderPrototype() {
   const storageKeys = useMemo(() => {
     if (!epubSha256) return null;
     return {
-      annotations: prototypeStorageKey(SAMPLE_EPUB.bookId, SAMPLE_EPUB.version, epubSha256, 'annotations'),
-      position: prototypeStorageKey(SAMPLE_EPUB.bookId, SAMPLE_EPUB.version, epubSha256, 'position'),
-      settings: prototypeStorageKey(SAMPLE_EPUB.bookId, SAMPLE_EPUB.version, epubSha256, 'settings'),
+      annotations: prototypeStorageKey(prototypeBook.bookId, prototypeBook.version, epubSha256, 'annotations'),
+      position: prototypeStorageKey(prototypeBook.bookId, prototypeBook.version, epubSha256, 'position'),
+      settings: prototypeStorageKey(prototypeBook.bookId, prototypeBook.version, epubSha256, 'settings'),
     };
-  }, [epubSha256]);
+  }, [epubSha256, prototypeBook]);
 
   const persistAnnotations = useCallback(
     (next: PrototypeAnnotationRecord[], keys = storageKeys) => {
@@ -199,12 +202,14 @@ export default function EpubReaderPrototype() {
     diagnostic(`start ua=${navigator.userAgent}`);
     diagnostic(`viewport=${window.innerWidth}x${window.innerHeight} dpr=${window.devicePixelRatio}`);
     const timeout = window.setTimeout(() => {
+      loadTimeoutRef.current = null;
       if (!cancelled) {
         setLoadTimedOut(true);
         setStatus('بارگذاری کتاب بیش از حد طول کشید؛ می‌توانی دوباره تلاش کنی یا جزئیات را در تنظیمات ببینی.');
         diagnostic('timeout: reader did not settle within 12s');
       }
     }, 12000);
+    loadTimeoutRef.current = timeout;
     cleanups.push(() => window.clearTimeout(timeout));
 
     const init = async () => {
@@ -221,24 +226,24 @@ export default function EpubReaderPrototype() {
           diagnostic('serviceWorker unsupported');
         }
         if (cancelled) return;
-        const bytes = await generateSampleEpub();
+        const bytes = await prototypeBook.generate();
         const hash = await sha256Hex(bytes);
         if (cancelled) return;
         setEpubSha256(hash);
         setEpubBytes(bytes.byteLength);
 
         const keys = {
-          annotations: prototypeStorageKey(SAMPLE_EPUB.bookId, SAMPLE_EPUB.version, hash, 'annotations'),
-          position: prototypeStorageKey(SAMPLE_EPUB.bookId, SAMPLE_EPUB.version, hash, 'position'),
-          settings: prototypeStorageKey(SAMPLE_EPUB.bookId, SAMPLE_EPUB.version, hash, 'settings'),
+          annotations: prototypeStorageKey(prototypeBook.bookId, prototypeBook.version, hash, 'annotations'),
+          position: prototypeStorageKey(prototypeBook.bookId, prototypeBook.version, hash, 'position'),
+          settings: prototypeStorageKey(prototypeBook.bookId, prototypeBook.version, hash, 'settings'),
         };
         const savedAnnotations = readJson<PrototypeAnnotationRecord[]>(keys.annotations, []).filter(
-          (record) => record.bookId === SAMPLE_EPUB.bookId && record.epubVersion === SAMPLE_EPUB.version && record.epubSha256 === hash,
+          (record) => record.bookId === prototypeBook.bookId && record.epubVersion === prototypeBook.version && record.epubSha256 === hash,
         );
         const savedPosition = readJson<PrototypeReadingPosition | null>(keys.position, null);
         const validPosition =
-          savedPosition?.bookId === SAMPLE_EPUB.bookId &&
-          savedPosition.epubVersion === SAMPLE_EPUB.version &&
+          savedPosition?.bookId === prototypeBook.bookId &&
+          savedPosition.epubVersion === prototypeBook.version &&
           savedPosition.epubSha256 === hash
             ? savedPosition
             : null;
@@ -263,7 +268,7 @@ export default function EpubReaderPrototype() {
         // the document. Rewrite the streamer's book.invalid hrefs to the
         // same-origin generated resources.
         const toSameOrigin = (href: string) =>
-          new URL(`/prototype-epub${new URL(href).pathname}`, window.location.origin).href;
+          new URL(`${prototypeBook.resourceBase}${new URL(href).pathname}`, window.location.origin).href;
         const nextManifest: Manifest = {
           ...rawManifest,
           spineItems: rawManifest.spineItems.map((item) => ({ ...item, href: toSameOrigin(item.href) })),
@@ -316,8 +321,8 @@ export default function EpubReaderPrototype() {
           reader.navigation.readingPosition$.subscribe((nextPosition) => {
             const record: PrototypeReadingPosition = {
               userId: null,
-              bookId: SAMPLE_EPUB.bookId,
-              epubVersion: SAMPLE_EPUB.version,
+              bookId: prototypeBook.bookId,
+              epubVersion: prototypeBook.version,
               epubSha256: hash,
               cfi: nextPosition.cfi,
               percentageEstimateOfBook: nextPosition.percentageEstimateOfBook,
@@ -475,11 +480,12 @@ export default function EpubReaderPrototype() {
               chapterPages: state.begin.numberOfPagesInSpineItem || null,
             });
             if (state.isSettled) {
+              if (loadTimeoutRef.current) { window.clearTimeout(loadTimeoutRef.current); loadTimeoutRef.current = null; }
               setReaderReady(true);
               setLoadTimedOut(false);
               diagnostic('pagination settled');
               setLoadMs((current) => current ?? Math.round(performance.now() - startedAtRef.current));
-              setStatus(validPosition ? 'کتاب از موقعیت قبلی باز شد.' : 'کتاب نمونه آمادهٔ مطالعه است.');
+              setStatus(validPosition ? 'کتاب از موقعیت قبلی باز شد.' : `«${prototypeBook.title}» آمادهٔ مطالعه است.`);
             }
           }),
         );
@@ -586,7 +592,7 @@ export default function EpubReaderPrototype() {
       if (readerRef.current === reader) readerRef.current = null;
       annotationsSubjectRef.current = null;
     };
-  }, [retryKey]);
+  }, [prototypeBook, retryKey]);
 
   const updateSettings = (next: PrototypeReaderSettings) => {
     setSettings(next);
@@ -618,8 +624,8 @@ export default function EpubReaderPrototype() {
     const record: PrototypeAnnotationRecord = {
       id: crypto.randomUUID(),
       userId: null,
-      bookId: SAMPLE_EPUB.bookId,
-      epubVersion: SAMPLE_EPUB.version,
+      bookId: prototypeBook.bookId,
+      epubVersion: prototypeBook.version,
       epubSha256,
       kind: 'highlight',
       cfi: created.cfi,
@@ -652,8 +658,8 @@ export default function EpubReaderPrototype() {
     const record: PrototypeAnnotationRecord = {
       id: crypto.randomUUID(),
       userId: null,
-      bookId: SAMPLE_EPUB.bookId,
-      epubVersion: SAMPLE_EPUB.version,
+      bookId: prototypeBook.bookId,
+      epubVersion: prototypeBook.version,
       epubSha256,
       kind: 'bookmark',
       cfi: created.cfi,
@@ -693,7 +699,7 @@ export default function EpubReaderPrototype() {
       : pageInfo.chapterPage && pageInfo.chapterPages
         ? `صفحهٔ ${pageInfo.chapterPage.toLocaleString('fa-IR')} از ${pageInfo.chapterPages.toLocaleString('fa-IR')} فصل`
         : 'صفحهٔ —';
-  const chapterLabel = pageInfo.chapterTitle || manifest?.title || SAMPLE_EPUB.title;
+  const chapterLabel = pageInfo.chapterTitle || manifest?.title || prototypeBook.title;
 
   return (
     <main dir="rtl" data-testid="epub-reader-fullscreen" className="fixed inset-0 flex h-dvh flex-col overflow-hidden bg-neutral-100 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
@@ -702,7 +708,7 @@ export default function EpubReaderPrototype() {
           <div className="min-w-0 flex-1">
             {/* Title stays on its own row on mobile so controls do not crush it. */}
             <div className="flex flex-nowrap items-center gap-1.5">
-              <h1 className="truncate text-[13px] font-black sm:text-base">{manifest?.title || SAMPLE_EPUB.title}</h1>
+              <h1 className="truncate text-[13px] font-black sm:text-base">{manifest?.title || prototypeBook.title}</h1>
               <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-800">آزمایشی</span>
             </div>
             <p role="status" className="mt-0.5 truncate text-[11px] text-neutral-500">
@@ -751,7 +757,7 @@ export default function EpubReaderPrototype() {
                     onChange={(event) => setSearchQuery(event.target.value)}
                     onKeyDown={(event) => { if (event.key === 'Enter') runSearch(); }}
                     className="min-w-0 flex-1 rounded-xl border border-neutral-300 bg-white px-3 py-2.5 text-sm dark:border-neutral-700 dark:bg-neutral-950"
-                    placeholder="عبارت دقیق را بنویس؛ مثلاً چراغ‌راه"
+                    placeholder={`عبارت دقیق را بنویس؛ مثلاً ${prototypeBook.defaultSearch}`}
                   />
                   <button type="button" onClick={runSearch} disabled={searching} className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-black text-white disabled:opacity-60">
                     {searching ? 'در حال جست‌وجو…' : 'جست‌وجو'}
@@ -832,10 +838,17 @@ export default function EpubReaderPrototype() {
             )}
 
             {panel === 'settings' && (
+              <div className="mt-4 grid grid-cols-2 gap-2" aria-label="انتخاب کتاب آزمایشی">
+                <a href="?page=epub-reader-prototype&book=atomic-habits" className={`rounded-xl px-3 py-2.5 text-center text-sm font-black ${prototypeBook.key === 'atomic-habits' ? 'bg-blue-600 text-white' : 'border border-neutral-300 dark:border-neutral-700'}`}>خلاصهٔ عادات اتمی</a>
+                <a href="?page=epub-reader-prototype" className={`rounded-xl px-3 py-2.5 text-center text-sm font-black ${prototypeBook.key === 'sample' ? 'bg-blue-600 text-white' : 'border border-neutral-300 dark:border-neutral-700'}`}>کتاب نمونه</a>
+              </div>
+            )}
+
+            {panel === 'settings' && (
               <details className="mt-4 rounded-2xl bg-neutral-50 p-3 text-xs leading-6 text-neutral-500 dark:bg-neutral-800">
-                <summary className="cursor-pointer font-black text-neutral-700 dark:text-neutral-200">اطلاعات نمونهٔ آزمایشی</summary>
+                <summary className="cursor-pointer font-black text-neutral-700 dark:text-neutral-200">اطلاعات کتاب آزمایشی</summary>
                 <p className="mt-2">دانلود EPUB خاموش است و دادهٔ مطالعه فعلاً فقط در همین مرورگر ذخیره می‌شود؛ اتصال به حساب و پایگاه داده در مرحلهٔ بعد است.</p>
-                <p>نسخهٔ EPUB: {SAMPLE_EPUB.version} · حجم فایل: {epubBytes ? `${epubBytes.toLocaleString('fa-IR')} بایت` : '—'} · آماده‌شدن: {loadMs === null ? '—' : `${loadMs.toLocaleString('fa-IR')} میلی‌ثانیه`}</p>
+                <p>کتاب: {prototypeBook.title} · نسخهٔ EPUB: {prototypeBook.version} · حجم فایل: {epubBytes ? `${epubBytes.toLocaleString('fa-IR')} بایت` : '—'} · آماده‌شدن: {loadMs === null ? '—' : `${loadMs.toLocaleString('fa-IR')} میلی‌ثانیه`}</p>
                 {epubSha256 && <p dir="ltr" className="truncate text-left">SHA-256: {epubSha256}</p>}
                 {position && <p dir="ltr" className="truncate text-left">CFI: {position.cfi}</p>}
                 <p>وضعیت آماده‌شدن: {readerReady ? 'آماده' : loadTimedOut ? 'timeout' : 'در حال بارگذاری'}</p>
@@ -905,7 +918,7 @@ export default function EpubReaderPrototype() {
             <div className="absolute inset-0 z-10 grid place-items-center bg-white/90 dark:bg-neutral-900/90">
               <div className="text-center">
                 <LoaderCircle className="mx-auto h-8 w-8 animate-spin text-blue-600" />
-                <p className="mt-3 text-sm font-bold">در حال آماده‌کردن کتاب نمونه…</p>
+                <p className="mt-3 text-sm font-bold">در حال آماده‌کردن کتاب…</p>
               </div>
             </div>
           )}

@@ -1,4 +1,4 @@
-import JSZip from 'jszip';
+import { buildEpubFiles, generateEpub, sha256Hex, type EpubBookInput } from './builder';
 
 export const SAMPLE_EPUB = {
   bookId: 'dibacheh-prose-prototype-sample',
@@ -72,161 +72,24 @@ export const SAMPLE_CHAPTERS: Chapter[] = [
   },
 ];
 
-const escapeXml = (value: string) =>
-  value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&apos;');
-
-const xhtml = (title: string, body: string) => `<?xml version="1.0" encoding="utf-8"?>
-<!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="fa" xml:lang="fa" dir="rtl">
-  <head>
-    <title>${escapeXml(title)}</title>
-    <meta charset="utf-8" />
-    <link rel="stylesheet" type="text/css" href="styles.css" />
-  </head>
-  <body>
-${body}
-  </body>
-</html>
-`;
-
-const coverSvg = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1800" viewBox="0 0 1200 1800" role="img" aria-labelledby="title desc">
-  <title id="title">جلد سفر کوچک خواندن</title>
-  <desc id="desc">جلد نمونه کتاب فارسی دیباچه</desc>
-  <rect width="1200" height="1800" fill="#17365d" />
-  <rect x="90" y="90" width="1020" height="1620" fill="none" stroke="#d9b45b" stroke-width="10" />
-  <circle cx="600" cy="560" r="190" fill="none" stroke="#d9b45b" stroke-width="18" />
-  <path d="M600 390 C520 470 430 500 340 480 L340 760 C430 740 520 770 600 850 C680 770 770 740 860 760 L860 480 C770 500 680 470 600 390 Z" fill="#f7ead0" />
-  <path d="M600 390 L600 850" stroke="#17365d" stroke-width="12" />
-  <text x="600" y="1120" text-anchor="middle" direction="rtl" font-family="Tahoma, Arial, sans-serif" font-size="104" font-weight="700" fill="#ffffff">سفر کوچکِ خواندن</text>
-  <text x="600" y="1280" text-anchor="middle" direction="rtl" font-family="Tahoma, Arial, sans-serif" font-size="54" fill="#d9b45b">نمونهٔ کتابخوان فارسی دیباچه</text>
-  <text x="600" y="1510" text-anchor="middle" direction="rtl" font-family="Tahoma, Arial, sans-serif" font-size="46" fill="#ffffff">دیباچه</text>
-</svg>
-`;
-
-const styles = `@charset "utf-8";
-html { direction: rtl; }
-body {
-  direction: rtl;
-  font-family: Tahoma, Arial, sans-serif;
-  line-height: 2;
-  margin: 5%;
-  text-align: justify;
-}
-h1, h2 { line-height: 1.7; text-align: right; }
-p { margin: 0 0 1em; text-indent: 0; }
-.cover { margin: 0; padding: 0; text-align: center; }
-.cover img { display: block; max-width: 100%; max-height: 92vh; width: auto; height: auto; margin: 0 auto; object-fit: contain; }
-nav ol { line-height: 2.1; }
-a { color: #17365d; }
-`;
-
-const containerXml = `<?xml version="1.0" encoding="UTF-8"?>
-<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
-  <rootfiles>
-    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml" />
-  </rootfiles>
-</container>
-`;
-
-const navXhtml = xhtml(
-  'فهرست',
-  `    <nav epub:type="toc" id="toc">
-      <h1>فهرست</h1>
-      <ol>
-${SAMPLE_CHAPTERS.map((chapter) => `        <li><a href="${chapter.id}.xhtml">${escapeXml(chapter.title)}</a></li>`).join('\n')}
-      </ol>
-    </nav>
-    <nav epub:type="landmarks" hidden="hidden">
-      <ol>
-        <li><a epub:type="cover" href="cover.xhtml">جلد</a></li>
-        <li><a epub:type="toc" href="nav.xhtml">فهرست</a></li>
-        <li><a epub:type="bodymatter" href="chapter-1.xhtml">آغاز کتاب</a></li>
-      </ol>
-    </nav>`,
-);
-
-const coverXhtml = xhtml(
-  'جلد',
-  `    <section class="cover" epub:type="cover">
-      <img src="cover.svg" alt="جلد سفر کوچک خواندن" />
-    </section>`,
-);
-
-const chapterXhtml = (chapter: Chapter) =>
-  xhtml(
-    chapter.title,
-    `    <section epub:type="chapter" id="${chapter.id}">
-      <h1>${escapeXml(chapter.title)}</h1>
-${chapter.paragraphs.map((paragraph) => `      <p>${escapeXml(paragraph)}</p>`).join('\n')}
-    </section>`,
-  );
-
-const contentOpf = `<?xml version="1.0" encoding="UTF-8"?>
-<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id" xml:lang="fa" dir="rtl">
-  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-    <dc:identifier id="book-id">${SAMPLE_EPUB.identifier}</dc:identifier>
-    <dc:title>${escapeXml(SAMPLE_EPUB.title)}</dc:title>
-    <dc:creator id="creator">${escapeXml(SAMPLE_EPUB.author)}</dc:creator>
-    <meta refines="#creator" property="role" scheme="marc:relators">aut</meta>
-    <dc:language>fa</dc:language>
-    <dc:publisher>دیباچه</dc:publisher>
-    <dc:description>کتاب نمونهٔ فارسی برای آزمودن EPUB استاندارد و کتابخوان دیباچه؛ نسخه ${SAMPLE_EPUB.version}.</dc:description>
-    <meta property="dcterms:modified">${SAMPLE_EPUB.modified}</meta>
-  </metadata>
-  <manifest>
-    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav" />
-    <item id="cover-page" href="cover.xhtml" media-type="application/xhtml+xml" />
-    <item id="cover-image" href="cover.svg" media-type="image/svg+xml" properties="cover-image" />
-    <item id="styles" href="styles.css" media-type="text/css" />
-${SAMPLE_CHAPTERS.map((chapter) => `    <item id="${chapter.id}" href="${chapter.id}.xhtml" media-type="application/xhtml+xml" />`).join('\n')}
-  </manifest>
-  <spine page-progression-direction="rtl">
-    <itemref idref="cover-page" linear="yes" />
-    <itemref idref="nav" linear="yes" />
-${SAMPLE_CHAPTERS.map((chapter) => `    <itemref idref="${chapter.id}" />`).join('\n')}
-  </spine>
-</package>
-`;
-
-export const SAMPLE_EPUB_FILES: Record<string, string> = {
-  'mimetype': 'application/epub+zip',
-  'META-INF/container.xml': containerXml,
-  'OEBPS/content.opf': contentOpf,
-  'OEBPS/nav.xhtml': navXhtml,
-  'OEBPS/cover.xhtml': coverXhtml,
-  'OEBPS/cover.svg': coverSvg,
-  'OEBPS/styles.css': styles,
-  ...Object.fromEntries(SAMPLE_CHAPTERS.map((chapter) => [`OEBPS/${chapter.id}.xhtml`, chapterXhtml(chapter)])),
+export const SAMPLE_BOOK_INPUT: EpubBookInput = {
+  ...SAMPLE_EPUB,
+  description: `کتاب نمونهٔ فارسی برای آزمودن EPUB استاندارد و کتابخوان دیباچه؛ نسخه ${SAMPLE_EPUB.version}.`,
+  cover: {
+    title: SAMPLE_EPUB.title,
+    subtitle: 'نمونهٔ کتابخوان فارسی دیباچه',
+    footer: 'دیباچه',
+    background: '#17365d',
+    accent: '#d9b45b',
+    alt: 'جلد سفر کوچک خواندن',
+  },
+  sections: SAMPLE_CHAPTERS.map((chapter) => ({
+    id: chapter.id,
+    title: chapter.title,
+    blocks: chapter.paragraphs.map((text) => ({ type: 'paragraph' as const, text })),
+  })),
 };
 
-const FIXED_DATE = new Date('2026-12-29T00:00:00Z');
-
-export async function generateSampleEpub(): Promise<Uint8Array> {
-  const zip = new JSZip();
-  const add = (path: string, content: string, compression: 'STORE' | 'DEFLATE' = 'DEFLATE') => {
-    zip.file(path, content, { compression, date: FIXED_DATE, createFolders: false });
-  };
-
-  for (const [path, content] of Object.entries(SAMPLE_EPUB_FILES)) {
-    add(path, content, path === 'mimetype' ? 'STORE' : 'DEFLATE');
-  }
-
-  return zip.generateAsync({
-    type: 'uint8array',
-    compression: 'DEFLATE',
-    compressionOptions: { level: 9 },
-    mimeType: 'application/epub+zip',
-    platform: 'UNIX',
-  });
-}
-
-export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
+export const SAMPLE_EPUB_FILES = buildEpubFiles(SAMPLE_BOOK_INPUT);
+export const generateSampleEpub = () => generateEpub(SAMPLE_BOOK_INPUT);
+export { sha256Hex };

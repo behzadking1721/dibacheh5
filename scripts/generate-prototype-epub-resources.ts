@@ -1,15 +1,20 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { SAMPLE_EPUB_FILES } from '../src/prototype/epub/sampleBook';
+import { PROTOTYPE_BOOKS } from '../src/prototype/books';
 
-// The prototype serves the sample book's unpacked resources from the same
-// origin so Android in-app browsers do not depend on blob: iframe documents.
-// These files are generated from exactly the same source as the EPUB archive.
-const root = join(import.meta.dir, '..', 'public', 'prototype-epub');
-for (const [path, content] of Object.entries(SAMPLE_EPUB_FILES)) {
-  if (!path.startsWith('OEBPS/')) continue;
-  const target = join(root, path);
-  await mkdir(dirname(target), { recursive: true });
-  await writeFile(target, content, 'utf8');
+// Prototype-only same-origin unpacked resources so Android in-app browsers do
+// not depend on blob: iframe documents. Generated from exactly the same source
+// as each EPUB archive. Real books must move to private short-lived delivery
+// before production; do not treat these public Preview resources as access control.
+let count = 0;
+for (const book of Object.values(PROTOTYPE_BOOKS)) {
+  const root = join(import.meta.dir, '..', 'public', book.resourceBase.replace(/^\//, ''));
+  for (const [path, content] of Object.entries(book.files)) {
+    if (!path.startsWith('OEBPS/')) continue;
+    const target = join(root, path);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, content, 'utf8');
+    count += 1;
+  }
 }
-console.log(`Wrote ${Object.keys(SAMPLE_EPUB_FILES).filter((path) => path.startsWith('OEBPS/')).length} prototype EPUB resources`);
+console.log(`Wrote ${count} prototype EPUB resources`);

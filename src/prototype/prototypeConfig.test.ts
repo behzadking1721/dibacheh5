@@ -27,7 +27,9 @@ describe('EPUB reader prototype deployment compatibility', () => {
   });
 
   test('sample resources are same-origin and frameable only by Dibacheh itself', () => {
-    expect(component).toContain('/prototype-epub${new URL(href).pathname}');
+    expect(component).toContain('${prototypeBook.resourceBase}${new URL(href).pathname}');
+    expect(component).toContain('book=atomic-habits');
+    expect(component).not.toContain('دانلود EPUB</');
     expect(component).toContain('iframe watchdog replayed load');
     expect(component).toContain('securitypolicyviolation');
     expect(main).toContain('!isEpubReaderPrototype');

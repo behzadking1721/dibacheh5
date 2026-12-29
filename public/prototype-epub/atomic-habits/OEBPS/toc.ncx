@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1" xml:lang="fa" dir="rtl">
+  <head>
+    <meta name="dtb:uid" content="urn:uuid:7d6f0f52-8f6d-4f6d-9c2d-202612300001" />
+    <meta name="dtb:depth" content="1" />
+    <meta name="dtb:totalPageCount" content="0" />
+    <meta name="dtb:maxPageNumber" content="0" />
+  </head>
+  <docTitle><text>خلاصهٔ عادات اتمی</text></docTitle>
+  <docAuthor><text>جیمز کلیر</text></docAuthor>
+  <navMap>
+    <navPoint id="nav-1" playOrder="1">
+      <navLabel><text>دربارهٔ این خلاصه</text></navLabel>
+      <content src="introduction.xhtml" />
+    </navPoint>
+    <navPoint id="nav-2" playOrder="2">
+      <navLabel><text>فصل اول: قدرت شگفت‌انگیز عادات کوچک</text></navLabel>
+      <content src="chapter-1.xhtml" />
+    </navPoint>
+    <navPoint id="nav-3" playOrder="3">
+      <navLabel><text>فصل دوم: تغییر هویت به جای تغییر نتیجه</text></navLabel>
+      <content src="chapter-2.xhtml" />
+    </navPoint>
+    <navPoint id="nav-4" playOrder="4">
+      <navLabel><text>فصل سوم: چهار قانون طلایی تغییر رفتار</text></navLabel>
+      <content src="chapter-3.xhtml" />
+    </navPoint>
+    <navPoint id="nav-5" playOrder="5">
+      <navLabel><text>فصل چهارم: طراحی محیط و کاهش اصطکاک</text></navLabel>
+      <content src="chapter-4.xhtml" />
+    </navPoint>
+    <navPoint id="nav-6" playOrder="6">
+      <navLabel><text>فصل پنجم: رضایت فوری و پیگیری پیشرفت</text></navLabel>
+      <content src="chapter-5.xhtml" />
+    </navPoint>
+    <navPoint id="nav-7" playOrder="7">
+      <navLabel><text>فصل ششم: ماندگاری، تنوع و رشد بلندمدت</text></navLabel>
+      <content src="chapter-6.xhtml" />
+    </navPoint>
+    <navPoint id="nav-8" playOrder="8">
+      <navLabel><text>نکته‌های کلیدی و اقدام‌های عملی</text></navLabel>
+      <content src="key-points.xhtml" />
+    </navPoint>
+  </navMap>
+</ncx>
