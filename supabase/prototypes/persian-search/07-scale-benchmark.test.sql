@@ -5,6 +5,12 @@
 
 \timing on
 
+-- Capture the real published-catalog baseline; do not assume a fixed fixture count.
+create temporary table scale_baseline_counts as
+select count(*)::integer as published_book_count
+from dibacheh_search_prototype.source_books
+where status = 'published';
+
 -- Bulk seed 10,000 published books with two chapter bodies each. Disable
 -- row triggers during fixture creation, then rebuild derived documents/indexes.
 alter table dibacheh_search_prototype.source_books
@@ -143,7 +149,10 @@ declare
   v_page_count integer := 0;
   v_total integer := 0;
   v_synthetic integer := 0;
+  v_baseline integer;
 begin
+  select published_book_count into v_baseline from pg_temp.scale_baseline_counts;
+
   loop
     v_page := dibacheh_search_prototype.search_books('', 50, v_cursor);
 
@@ -173,12 +182,12 @@ begin
     end if;
   end loop;
 
-  if v_total <> 10020 or v_synthetic <> 10000 then
-    raise exception 'Expected 10,020 published IDs including 10,000 synthetic; got total %, synthetic %',
-      v_total, v_synthetic;
+  if v_total <> v_baseline + 10000 or v_synthetic <> 10000 then
+    raise exception 'Expected % published IDs including 10,000 synthetic; got total %, synthetic %',
+      v_baseline + 10000, v_total, v_synthetic;
   end if;
 
-  raise notice 'Scale pagination passed: % ordered published books across % pages (% synthetic)',v_total,v_page_count,v_synthetic;
+  raise notice 'Scale pagination passed: % ordered published books across % pages (% synthetic; % baseline)',v_total,v_page_count,v_synthetic,v_baseline;
 end;
 $$;
 
