@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - "integration/persian-search-rollout-20261229"
       - "test/**"
       - "ci/**"
       - "prototype/**"
