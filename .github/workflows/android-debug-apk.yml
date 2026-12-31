@@ -52,7 +52,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Install temporary Capacitor 8.7.2 toolchain
-        run: bun add --no-save @capacitor/cli@8.7.2 @capacitor/core@8.7.2 @capacitor/android@8.7.2 @capacitor/app@8.7.2
+        run: bun add --no-save @capacitor/cli@8.7.2 @capacitor/core@8.7.2 @capacitor/android@8.7.2 @capacitor/app@8.1.3
 
       - name: Configure Capacitor for this CI build
         run: |
