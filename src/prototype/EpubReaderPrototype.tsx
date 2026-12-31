@@ -23,7 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { sha256Hex } from './epub/builder';
-import { resolvePrototypeBook } from './books';
+import { PROTOTYPE_BOOKS, resolvePrototypeBook, type PrototypeBookKey } from './books';
 import { decideSwipe, swipeSurfaceOffset, SWIPE_EARLY_COMMIT_RATIO, type SwipeDecision } from './swipe';
 import {
   prototypeStorageKey,
@@ -87,8 +87,10 @@ function TocList({ items, onSelect }: { items: TocItem[]; onSelect: (item: TocIt
   );
 }
 
-export default function EpubReaderPrototype() {
-  const prototypeBook = useMemo(() => resolvePrototypeBook(window.location.search), []);
+type EpubReaderPrototypeProps = { bookKey?: PrototypeBookKey; embedded?: boolean; onClose?: () => void };
+
+export default function EpubReaderPrototype({ bookKey, embedded = false, onClose }: EpubReaderPrototypeProps) {
+  const prototypeBook = useMemo(() => bookKey ? PROTOTYPE_BOOKS[bookKey] : resolvePrototypeBook(window.location.search), [bookKey]);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const readerRef = useRef<PrototypeReader | null>(null);
   const annotationsSubjectRef = useRef<BehaviorSubject<Annotation[]> | null>(null);
@@ -214,7 +216,7 @@ export default function EpubReaderPrototype() {
 
     const init = async () => {
       try {
-        if ('serviceWorker' in navigator) {
+        if (!embedded && 'serviceWorker' in navigator) {
           diagnostic(`serviceWorker controller=${navigator.serviceWorker.controller?.scriptURL || 'none'}`);
           const registrations = await Promise.race([
             navigator.serviceWorker.getRegistrations(),
@@ -223,7 +225,7 @@ export default function EpubReaderPrototype() {
           await Promise.allSettled(registrations.map((registration) => registration.unregister()));
           diagnostic(`serviceWorker registrations unregistered=${registrations.length}`);
         } else {
-          diagnostic('serviceWorker unsupported');
+          diagnostic(embedded ? 'embedded reader: preserving app service worker' : 'serviceWorker unsupported');
         }
         if (cancelled) return;
         const bytes = await prototypeBook.generate();
@@ -702,14 +704,14 @@ export default function EpubReaderPrototype() {
   const chapterLabel = pageInfo.chapterTitle || manifest?.title || prototypeBook.title;
 
   return (
-    <main dir="rtl" data-testid="epub-reader-fullscreen" className="fixed inset-0 flex h-dvh flex-col overflow-hidden bg-neutral-100 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
+    <main dir="rtl" data-testid="epub-reader-fullscreen" className={`fixed inset-0 flex h-dvh flex-col overflow-hidden text-neutral-900 dark:text-neutral-100 ${settings.theme === "night" ? "bg-[#202124]" : settings.theme === "sepia" ? "bg-[#f3ead7] text-[#45382a]" : settings.theme === "publisher" ? "bg-[#f7f4ed] text-[#38332a]" : "bg-[#fffefa]"}`}>
       <header data-testid="reader-top-controls" className={`absolute inset-x-0 top-0 z-30 border-b border-neutral-200 bg-white/92 pt-[env(safe-area-inset-top)] shadow-sm backdrop-blur transition-all duration-200 dark:border-neutral-800 dark:bg-neutral-900/92 ${controlsVisible ? 'translate-y-0 opacity-100' : 'pointer-events-none invisible -translate-y-[110%] opacity-0'}`}>
         <div className="mx-auto flex w-full max-w-6xl items-center gap-2 px-2 py-2 sm:px-4">
           <div className="min-w-0 flex-1">
             {/* Title stays on its own row on mobile so controls do not crush it. */}
             <div className="flex flex-nowrap items-center gap-1.5">
               <h1 className="truncate text-[13px] font-black sm:text-base">{manifest?.title || prototypeBook.title}</h1>
-              <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-800">آزمایشی</span>
+              {!embedded && <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-800">آزمایشی</span>}
             </div>
             <p role="status" className="mt-0.5 truncate text-[11px] text-neutral-500">
               {chapterLabel} · {pageLabel} · {progress.toLocaleString('fa-IR')}٪ · {status}
@@ -728,7 +730,7 @@ export default function EpubReaderPrototype() {
           <button type="button" aria-label="تنظیمات مطالعه" title="تنظیمات مطالعه" onClick={() => setPanel(panel === 'settings' ? null : 'settings')} className="rounded-xl border border-neutral-200 p-2 dark:border-neutral-700">
             <Settings2 className="h-5 w-5" />
           </button>
-          <a href="/" aria-label="بازگشت به دیباچه" title="بازگشت به دیباچه" className="rounded-xl bg-blue-600 p-2 text-white"><ArrowRight className="h-5 w-5" /></a>
+          <button type="button" onClick={() => onClose ? onClose() : (window.location.href = '/')} aria-label="بازگشت به دیباچه" title="بازگشت به دیباچه" className="rounded-xl bg-blue-600 p-2 text-white"><ArrowRight className="h-5 w-5" /></button>
           </div>
         </div>
       </header>
@@ -837,7 +839,7 @@ export default function EpubReaderPrototype() {
               </p>
             )}
 
-            {panel === 'settings' && (
+            {!embedded && panel === 'settings' && (
               <div className="mt-4 grid grid-cols-2 gap-2" aria-label="انتخاب کتاب آزمایشی">
                 <a href="?page=epub-reader-prototype&book=atomic-habits" className={`rounded-xl px-3 py-2.5 text-center text-sm font-black ${prototypeBook.key === 'atomic-habits' ? 'bg-blue-600 text-white' : 'border border-neutral-300 dark:border-neutral-700'}`}>خلاصهٔ عادات اتمی</a>
                 <a href="?page=epub-reader-prototype" className={`rounded-xl px-3 py-2.5 text-center text-sm font-black ${prototypeBook.key === 'sample' ? 'bg-blue-600 text-white' : 'border border-neutral-300 dark:border-neutral-700'}`}>کتاب نمونه</a>
@@ -913,7 +915,7 @@ export default function EpubReaderPrototype() {
           </section>
         )}
 
-        <section className="absolute inset-0 overflow-hidden bg-white dark:bg-neutral-900">
+        <section className={`absolute inset-0 overflow-hidden ${settings.theme === "night" ? "bg-[#202124]" : settings.theme === "sepia" ? "bg-[#f3ead7]" : settings.theme === "publisher" ? "bg-[#f7f4ed]" : "bg-[#fffefa]"}`}>
           {!manifest && !error && (
             <div className="absolute inset-0 z-10 grid place-items-center bg-white/90 dark:bg-neutral-900/90">
               <div className="text-center">
