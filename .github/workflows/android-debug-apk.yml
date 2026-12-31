@@ -1,6 +1,11 @@
 name: Android Debug APK
 
 on:
+  # Run automatically when this isolated Android foundation branch is updated.
+  # workflow_dispatch remains available after this workflow is present on the default branch.
+  push:
+    branches:
+      - feature/android-capacitor-foundation-20261231
   workflow_dispatch:
 
 permissions:
