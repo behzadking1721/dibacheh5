@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense, lazy } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { initialBooks, categoryDescriptions, initialUserStats } from './data/sampleBooks';
 import { Book, TabType, SortOption, Highlight, Note, UserStats, DailyReminderSettings } from './types';
 import { Header } from './components/Header';
@@ -609,7 +611,41 @@ export default function App() {
     }
     setReaderVisible(false);
     setReaderBook(null);
+    // Keep the book-details screen as the previous in-app destination.
+    if (readerBook) setShowModal(true);
   };
+
+  // Android hardware Back follows the app's navigation stack instead of
+  // allowing the WebView to close the activity while a screen is open.
+  useEffect(() => {
+    let cancelled = false;
+    let listener: { remove: () => Promise<void> } | undefined;
+    const register = async () => {
+      if (!Capacitor.isNativePlatform()) return;
+      const handle = await CapacitorApp.addListener('backButton', async () => {
+        if (readerVisible) {
+          if (readerBook?.id === 1) {
+            window.dispatchEvent(new Event('dibacheh:android-back'));
+          } else {
+            handleCloseReader();
+          }
+          return;
+        }
+        if (showModal) { setShowModal(false); return; }
+        if (showReminderModal) { setShowReminderModal(false); return; }
+        if (challengesVisible) { setChallengesVisible(false); return; }
+        if (currentTab !== 'home') { setCurrentTab('home'); return; }
+        await CapacitorApp.exitApp();
+      });
+      if (cancelled) await handle.remove();
+      else listener = handle;
+    };
+    void register();
+    return () => {
+      cancelled = true;
+      if (listener) void listener.remove();
+    };
+  }, [readerVisible, readerBook, showModal, showReminderModal, challengesVisible, currentTab]);
 
   // Add / delete highlight
   const handleAddHighlight = (highlightData: Omit<Highlight, 'id' | 'createdAt'>) => {
