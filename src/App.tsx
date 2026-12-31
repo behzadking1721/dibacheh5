@@ -6,6 +6,7 @@ import { FilterBar } from './components/FilterBar';
 import { BookCard } from './components/BookCard';
 const BookDetailsModal = lazy(() => import('./components/BookDetailsModal').then((m) => ({ default: m.BookDetailsModal })));
 const ReaderModal = lazy(() => import('./components/ReaderModal').then((m) => ({ default: m.ReaderModal })));
+const ProseReaderPrototype = lazy(() => import('./prototype/EpubReaderPrototype'));
 import { BookCuratedSections } from './components/BookCuratedSections';
 import { ContinueReadingSection } from './components/ContinueReadingSection';
 import { BottomTabs } from './components/BottomTabs';
@@ -1252,29 +1253,33 @@ export default function App() {
           isDarkMode={isDarkMode}
         />
 
-        {/* In-App Reader Modal with Highlighting, Notes, DRM security, and Similar Books */}
-        <ReaderModal
-          book={readerBook}
-          initialChapterIndex={readerChapterIndex}
-          allBooks={books}
-          isOpen={readerVisible}
-          onClose={handleCloseReader}
-          onSaveProgress={handleSaveProgress}
-          highlights={highlights}
-          notes={notes}
-          onAddHighlight={handleAddHighlight}
-          onDeleteHighlight={handleDeleteHighlight}
-          onAddNote={handleAddNote}
-          onDeleteNote={handleDeleteNote}
-          onLogReadingMinutes={handleLogReadingMinutes}
-          onSelectRelatedBook={(b) => {
-            handleCloseReader();
-            setSelectedBook(b);
-            setShowModal(true);
-          }}
-          onToggleWantToRead={(id) => toggleWantToRead(id)}
-          isDarkMode={isDarkMode}
-        />
+        {/* Prose Reader is the primary reader for the first EPUB-backed catalog book. */}
+        {readerBook?.id === 1 ? (
+          <ProseReaderPrototype bookKey="atomic-habits" embedded onClose={() => handleCloseReader()} />
+        ) : (
+          <ReaderModal
+            book={readerBook}
+            initialChapterIndex={readerChapterIndex}
+            allBooks={books}
+            isOpen={readerVisible}
+            onClose={handleCloseReader}
+            onSaveProgress={handleSaveProgress}
+            highlights={highlights}
+            notes={notes}
+            onAddHighlight={handleAddHighlight}
+            onDeleteHighlight={handleDeleteHighlight}
+            onAddNote={handleAddNote}
+            onDeleteNote={handleDeleteNote}
+            onLogReadingMinutes={handleLogReadingMinutes}
+            onSelectRelatedBook={(b) => {
+              handleCloseReader();
+              setSelectedBook(b);
+              setShowModal(true);
+            }}
+            onToggleWantToRead={(id) => toggleWantToRead(id)}
+            isDarkMode={isDarkMode}
+          />
+        )}
 
         {/* Challenges & Daily Goals Modal */}
         <ChallengesModal
