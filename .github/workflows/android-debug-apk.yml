@@ -1,0 +1,89 @@
+name: Android Debug APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dibacheh-android-debug-apk
+  cancel-in-progress: false
+
+jobs:
+  build-debug-apk:
+    name: Build Dibacheh Android Debug APK
+    if: github.ref == 'refs/heads/feature/android-capacitor-foundation-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out the Android foundation branch
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.5.0'
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install web dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install temporary Capacitor 9 toolchain
+        run: bun add --no-save @capacitor/cli@9.1.1 @capacitor/core@9.1.1 @capacitor/android@9.1.1
+
+      - name: Configure Capacitor for this CI build
+        run: |
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.dibacheh.reader",
+            "appName": "Dibacheh",
+            "webDir": "dist",
+            "server": {
+              "androidScheme": "https"
+            }
+          }
+          EOF
+
+      - name: Build the web application
+        run: bun run build
+
+      - name: Generate the Android project
+        run: bunx cap add android
+
+      - name: Sync web assets and native dependencies
+        run: bunx cap sync android
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platform-tools" "platforms;android-37" "build-tools;37.0.0"
+
+      - name: Assemble Debug APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Package generated Android project source
+        run: tar -czf dibacheh-android-project-source.tar.gz android capacitor.config.json
+
+      - name: Upload Debug APK and Android project source
+        uses: actions/upload-artifact@v6
+        with:
+          name: dibacheh-android-debug-${{ github.run_number }}
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            dibacheh-android-project-source.tar.gz
+          if-no-files-found: error
+          retention-days: 14
