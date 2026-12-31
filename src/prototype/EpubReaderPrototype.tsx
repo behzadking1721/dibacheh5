@@ -125,6 +125,26 @@ export default function EpubReaderPrototype({ bookKey, embedded = false, onClose
   });
   const panelRef = useRef<Panel>(null);
   const pendingSelectionRef = useRef<PendingSelection | null>(null);
+
+  // Android Back first dismisses transient reader UI; a second Back exits
+  // the reader and lets the app restore the book-details screen.
+  useEffect(() => {
+    const handleAndroidBack = () => {
+      if (pendingSelectionRef.current) {
+        setPendingSelection(null);
+        setControlsVisible(true);
+        return;
+      }
+      if (panelRef.current) {
+        setPanel(null);
+        setControlsVisible(true);
+        return;
+      }
+      onClose?.();
+    };
+    window.addEventListener('dibacheh:android-back', handleAndroidBack);
+    return () => window.removeEventListener('dibacheh:android-back', handleAndroidBack);
+  }, [onClose]);
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const swipeEdgeRef = useRef<HTMLDivElement | null>(null);
   const settingsRef = useRef<PrototypeReaderSettings>(defaultSettings);
